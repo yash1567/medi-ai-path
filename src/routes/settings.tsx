@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Bell, Globe, MapPinned, Moon, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Switch } from "@/components/ui/switch";
+
+const SETTINGS_STORAGE_KEY = "medinav.settings.v1";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -19,15 +21,40 @@ export const Route = createFileRoute("/settings")({
 function SettingsScreen() {
   const [prefs, setPrefs] = useState({ push: true, location: true, dark: false, analytics: true });
 
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<typeof prefs>;
+        const next = { ...prefs, ...parsed };
+        setPrefs(next);
+        document.documentElement.classList.toggle("dark", next.dark);
+      } else {
+        setPrefs((p) => ({ ...p, dark: document.documentElement.classList.contains("dark") }));
+      }
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const items = [
     { key: "push", icon: Bell, label: "Push notifications", hint: "Token alerts, lift outages and report updates." },
-    { key: "location", icon: MapPinned, label: "Indoor positioning", hint: "Use QR anchors and motion sensors to track your position." },
+    { key: "location", icon: MapPinned, label: "Indoor positioning", hint: "Use QR anchors and manual waypoints for origin tracking." },
     { key: "dark", icon: Moon, label: "Dark theme", hint: "Easier on the eyes in dim wards and corridors." },
     { key: "analytics", icon: Globe, label: "Usage analytics", hint: "Anonymous journey stats that improve routing quality." },
   ] as const;
 
   function toggle(key: keyof typeof prefs, value: boolean) {
-    setPrefs((p) => ({ ...p, [key]: value }));
+    setPrefs((p) => {
+      const next = { ...p, [key]: value };
+      try {
+        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
     if (key === "dark") document.documentElement.classList.toggle("dark", value);
   }
 

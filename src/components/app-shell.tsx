@@ -8,7 +8,6 @@ import {
   Siren,
   User,
   type LucideIcon,
-  Sparkles,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import type { ReactNode } from "react";
@@ -46,19 +45,14 @@ export function AppShell({ title, subtitle, children, bare, action }: AppShellPr
       </a>
 
       {!bare && (
-        <header className="sticky top-0 z-30 border-b border-border/80 bg-surface/85 backdrop-blur-xl transition-all">
+        <header className="sticky top-0 z-30 border-b border-border/60 bg-surface/90 backdrop-blur-xl">
           <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <Link to="/home" className="shrink-0 transition-transform active:scale-95">
                 <BrandMark className="size-10 shadow-elevation-2" />
               </Link>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate font-display text-base font-bold tracking-tight sm:text-lg">{title}</h1>
-                  <span className="hidden items-center gap-1 rounded-full bg-accent-container px-2 py-0.5 text-[10px] font-semibold text-accent-container-foreground sm:inline-flex border border-accent/20">
-                    <span className="size-1.5 rounded-full bg-accent animate-pulse" /> Live Hospital
-                  </span>
-                </div>
+                <h1 className="truncate font-display text-base font-bold tracking-tight sm:text-lg">{title}</h1>
                 {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
               </div>
             </div>
@@ -80,7 +74,7 @@ export function AppShell({ title, subtitle, children, bare, action }: AppShellPr
                 aria-label="Emergency navigation"
               >
                 <Link to="/emergency">
-                  <Siren className="size-5 animate-pulse" />
+                  <Siren className="size-5" />
                 </Link>
               </Button>
             </div>
@@ -94,9 +88,9 @@ export function AppShell({ title, subtitle, children, bare, action }: AppShellPr
 
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl shadow-elevation-3"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
       >
-        <ul className="mx-auto flex max-w-5xl items-stretch justify-between px-3 py-1.5 sm:px-6">
+        <ul className="mx-auto flex max-w-5xl items-stretch justify-between px-2 py-1 sm:px-6">
           {NAV.map(({ to, label, icon: Icon }) => {
             const active = pathname === to || (to !== "/home" && pathname.startsWith(`${to}/`));
             return (
@@ -104,17 +98,17 @@ export function AppShell({ title, subtitle, children, bare, action }: AppShellPr
                 <Link
                   to={to}
                   aria-current={active ? "page" : undefined}
-                  className="relative flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-primary"
+                  className="relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-primary"
                 >
-                  <span className="relative flex h-8 w-14 items-center justify-center rounded-full">
+                  <span className="relative flex h-8 w-16 items-center justify-center rounded-full">
                     {active && (
                       <motion.span
                         layoutId="nav-active-pill"
-                        className="absolute inset-0 rounded-full bg-primary-container border border-primary/20"
-                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                        className="absolute inset-0 rounded-full bg-primary-container"
+                        transition={{ type: "spring", stiffness: 500, damping: 35 }}
                       />
                     )}
-                    <Icon className={cn("relative z-10 size-5 transition-transform duration-200", active && "scale-110 text-primary")} />
+                    <Icon className={cn("relative z-10 size-[22px] transition-all duration-200", active && "text-primary")} />
                   </span>
                   <span className={cn("relative z-10 transition-colors", active && "font-bold text-primary")}>
                     {label}
@@ -128,4 +122,3 @@ export function AppShell({ title, subtitle, children, bare, action }: AppShellPr
     </div>
   );
 }
-

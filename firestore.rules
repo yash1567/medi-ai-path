@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Public Hospital Wayfinding & Navigation Metadata (Read-only for public/visitors) ──
+    match /hospital_information/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    match /departments/{deptId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    match /rooms_and_facilities/{roomId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    match /navigation_nodes/{nodeId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    match /navigation_edges/{edgeId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    match /qr_anchors/{anchorId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    match /doctors/{doctorId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    match /services/{serviceId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    // ── User Profiles ──
+    match /user_profiles/{userId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || request.auth.token.role == 'admin');
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // ── Patient Navigation History (Users can read and append their own trips) ──
+    match /navigation_history/{historyId} {
+      allow read: if request.auth != null;
+      allow create: if true; // Allows guest visitors to log anonymous navigation sessions
+      allow update, delete: if request.auth != null && request.auth.token.role == 'admin';
+    }
+
+    // ── Feedback Collection (Anyone can submit, only administrators can read) ──
+    match /feedback/{feedbackId} {
+      allow create: if true;
+      allow read: if request.auth != null && request.auth.token.role == 'admin';
+      allow update, delete: if false;
+    }
+
+    // ── Trigger Email Extension Queue (Authenticated users can enqueue only their own welcome mail) ──
+    match /mail/{mailId} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow read, update, delete: if false;
+    }
+  }
+}

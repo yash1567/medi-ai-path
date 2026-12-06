@@ -1,0 +1,13 @@
+department_id,department_name,floor,wing,room_number,wait_minutes,is_open,tags,walk_minutes,is_accessible,consultant_doctor,associated_facilities,notes
+cardiology,Cardiology,1,East Wing,1-E-114,18,True,heart; ecg; bp,4,True,Dr. Ananya Raghavan (Interventional Cardiologist),Cath Lab (Level 1 East Wing); Outpatient ECG Suite,Fully verified in A* spatial graph (node_l1_cardiology)
+radiology,Radiology & MRI,B1,Imaging Block,B1-IM-03; B1-XR-04; B1-MRI-01,26,True,mri; x-ray; ct scan,6,True,Dr. Vikram Sethi (Consultant Radiologist),MRI Centre (B1-MRI-01); X-Ray Department (B1-XR-04); CT Scan Centre,"Verified in spatial graph (node_b1_xray, node_b1_mri)"
+emergency,Emergency / Casualty,G,North Entrance,G-N-002,0,True,trauma; ambulance; 24x7,2,True,Dr. Sandeep Iyer (Emergency Physician),Ambulance Bay; Resuscitation Unit; Triage Desk,"Verified in spatial graph (node_g_emergency); connected to Reception and Pharmacy"
+orthopaedics,Orthopaedics,2,West Wing,2-W-221,12,True,bone; fracture; physio,7,True,Dr. Rohit Deshmukh (Orthopaedic Surgeon),Ortho OPD Clinic; Physiotherapy Assessment,Level 2 unmapped in spatial graph DEMO_NODES
+neurology,Neurology,2,East Wing,2-E-208,34,True,brain; eeg; stroke,8,True,Dr. Meera Nair (Neurologist — Stroke Unit),Stroke Unit; Neuro Diagnostic EEG Suite,Level 2 unmapped in spatial graph DEMO_NODES
+paediatrics,Paediatrics,3,Sunrise Block,3-S-306,9,True,child; vaccination,9,True,Dr. Fatima Qureshi (Paediatrician),Sunrise Block Paediatric Clinic; Immunization Centre,Level 3 unmapped in spatial graph DEMO_NODES
+maternity,Maternity & OB-GYN,3,Sunrise Block,3-S-312,15,True,pregnancy; scan,9,True,Dr. Kavya Menon (Obstetrician & Gynaecologist),Labour Rooms; NICU (Neonatal Intensive Care Unit),Level 3 unmapped in spatial graph DEMO_NODES
+pharmacy,Pharmacy,G,Main Atrium,,6,True,medicine; prescription,3,True,,24×7 In-house Pharmacy Dispensary; Insurance Billing,Verified in spatial graph (node_g_pharmacy)
+laboratory,Diagnostic Laboratory,G,South Corridor,,11,True,blood test; sample,3,True,,Pathology Sample Collection; Rapid Test Counter,Verified in spatial graph (node_g_lab)
+billing,Billing & Insurance,G,Main Atrium,,21,True,payment; tpa; claims,2,True,,Cashless TPA Desk; Discharge Settlement Counter,Verified in spatial graph (node_g_billing)
+dermatology,Dermatology,1,West Wing,,8,False,skin; allergy,5,True,,Derma Examination Suite (Level 1 West),"Present in floor map SVG as 'Derma'; currently closed, no doctor assigned"
+dialysis,Nephrology & Dialysis,2,North Wing,2-N-240,5,True,kidney; dialysis,8,True,Dr. Arjun Bhatt (Nephrologist),Hemodialysis Unit; Renal Consultation Suite,Level 2 unmapped in spatial graph DEMO_NODES

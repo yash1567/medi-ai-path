@@ -1,13 +1,21 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Languages, Search, Star, Stethoscope } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/primitives";
 import { Button } from "@/components/ui/button";
-import { DEPARTMENTS, DOCTORS, findDepartment } from "@/lib/hospital-data";
+import { DEPARTMENTS, DOCTORS, findDepartment, type Doctor } from "@/lib/hospital-data";
+import { subscribeDoctors } from "@/lib/firestore-service";
 import { useAppState } from "@/lib/app-state";
 
 export const Route = createFileRoute("/doctors")({
+  validateSearch: (search: Record<string, unknown>): { dept?: string } => {
+    const dept = search["dept"];
+    if (typeof dept === "string" && dept.trim().length > 0) {
+      return { dept: dept.trim() };
+    }
+    return {};
+  },
   head: () => ({
     meta: [
       { title: "Doctor Search — MediNav AI" },
@@ -23,20 +31,35 @@ export const Route = createFileRoute("/doctors")({
 });
 
 function DoctorsScreen() {
+  const { dept: deptParam } = Route.useSearch();
+  const [doctorsList, setDoctorsList] = useState<Doctor[]>(DOCTORS);
   const [query, setQuery] = useState("");
-  const [dept, setDept] = useState("all");
+  const [dept, setDept] = useState(deptParam || "all");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const { setDestination } = useAppState();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (deptParam) {
+      setDept(deptParam);
+    }
+  }, [deptParam]);
+
+  useEffect(() => {
+    const unsub = subscribeDoctors((docs) => {
+      setDoctorsList(docs);
+    });
+    return () => unsub();
+  }, []);
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return DOCTORS.filter((d) => {
+    return doctorsList.filter((d) => {
       const matchesQuery = !q || d.name.toLowerCase().includes(q) || d.speciality.toLowerCase().includes(q);
       const matchesDept = dept === "all" || d.departmentId === dept;
       return matchesQuery && matchesDept && (!onlyAvailable || d.available);
     });
-  }, [query, dept, onlyAvailable]);
+  }, [doctorsList, query, dept, onlyAvailable]);
 
   return (
     <AppShell title="Doctors" subtitle={`${results.length} consultants on duty today`}>
@@ -115,7 +138,14 @@ function DoctorsScreen() {
               size="sm"
               className="ripple mt-3 w-full rounded-full"
               onClick={() => {
-                setDestination({ name: `${findDepartment(d.departmentId)?.name}`, floor: d.floor, room: d.room });
+                const deptObj = findDepartment(d.departmentId);
+                setDestination({
+                  name: deptObj?.name || d.name,
+                  floor: d.floor,
+                  room: d.room,
+                  category: "doctor",
+                  doctorSpeciality: d.speciality,
+                });
                 navigate({ to: "/navigate" });
               }}
             >

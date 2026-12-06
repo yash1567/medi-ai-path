@@ -1,19 +1,21 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  Accessibility,
-  Activity,
+  AlertTriangle,
   ArrowRight,
   Bot,
   Building2,
+  Calendar,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Compass,
-  CreditCard,
-  DoorOpen,
+  FileText,
   FlaskConical,
   Footprints,
+  Heart,
   History,
+  Info,
   Layers,
   MapPin,
   MessagesSquare,
@@ -22,7 +24,6 @@ import {
   Pill,
   QrCode,
   Radio,
-  RefreshCw,
   Search,
   ShieldCheck,
   Siren,
@@ -30,448 +31,911 @@ import {
   Stethoscope,
   Users,
   Volume2,
+  X,
   Zap,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AppShell } from "@/components/app-shell";
-import { AgenticBadge, ExplainCard, SectionHeading, StatPill } from "@/components/primitives";
+import { AgenticBadge, SectionHeading } from "@/components/primitives";
 import { Button } from "@/components/ui/button";
-import { HISTORY, HOSPITAL_UPDATES } from "@/lib/hospital-data";
-import { speak, useAppState } from "@/lib/app-state";
+import {
+  DEPARTMENTS,
+  DOCTORS,
+  FACILITIES,
+  HISTORY,
+  VERIFIED_START_LOCATIONS,
+  type FloorId,
+} from "@/lib/hospital-data";
+import { speak, useAppState, type Destination } from "@/lib/app-state";
 
 export const Route = createFileRoute("/home")({
   head: () => ({
     meta: [
-      { title: "MediNav AI — Intelligent Hospital Dashboard" },
+      { title: "MediNav AI — Hospital Indoor Navigation & Assistant" },
       {
         name: "description",
-        content: "Agentic indoor navigation, explainable AI guidance, live wait times, and QR positioning dashboard.",
+        content:
+          "Smart indoor navigation, live hospital positioning, verified wayfinding, and AI assistance.",
       },
-      { property: "og:title", content: "MediNav AI — Hospital Dashboard" },
-      { property: "og:description", content: "One-tap access to indoor navigation, AI recommendations, and hospital intelligence." },
+      { property: "og:title", content: "MediNav AI — Hospital Navigation" },
+      {
+        property: "og:description",
+        content: "Search destinations, get turn-by-turn indoor routing, and hospital intelligence.",
+      },
     ],
   }),
   component: HomeScreen,
 });
 
-const QUICK_ACTIONS = [
+// Quick Access Buttons
+const QUICK_ACCESS_ITEMS = [
   {
-    to: "/navigate",
-    title: "Indoor Navigation",
-    subtitle: "Turn-by-turn map & route",
-    icon: Compass,
-    gradient: "from-blue-600 to-indigo-600",
-    badge: "Active Route",
-  },
-  {
-    to: "/assistant",
-    title: "AI Assistant",
-    subtitle: "Voice & XAI guidance",
-    icon: MessagesSquare,
-    gradient: "from-cyan-500 to-blue-600",
-    badge: "Agentic",
-  },
-  {
-    to: "/scan",
-    title: "QR Position",
-    subtitle: "Scan wall/pillar anchor",
-    icon: QrCode,
-    gradient: "from-emerald-500 to-teal-600",
-    badge: "±0.4m Precision",
-  },
-  {
-    to: "/emergency",
-    title: "Emergency Care",
-    subtitle: "Priority ER routing",
-    icon: Siren,
-    gradient: "from-rose-500 to-red-600",
-    badge: "24×7 Rapid",
-  },
-  {
-    to: "/departments",
-    title: "Departments",
-    subtitle: "Wait times & floors",
-    icon: Building2,
-    gradient: "from-sky-500 to-blue-600",
-  },
-  {
-    to: "/doctors",
-    title: "Doctor Directory",
-    subtitle: "Schedule & OPD rooms",
-    icon: Stethoscope,
-    gradient: "from-teal-500 to-emerald-600",
-  },
-  {
-    to: "/services",
-    title: "24×7 Pharmacy",
-    subtitle: "Sample pickup & meds",
+    id: "pharmacy",
+    label: "Pharmacy",
+    subtitle: "24×7 Dispensary · Level G",
     icon: Pill,
-    gradient: "from-indigo-500 to-purple-600",
+    emoji: "💊",
+    badge: "Open 24h",
+    tone: "emerald",
+    destination: {
+      name: "24×7 Pharmacy",
+      floor: "G" as FloorId,
+      category: "pharmacy" as const,
+      description:
+        "In-house pharmacy with prescription dispensing, OTC medicines and insurance billing.",
+      hours: "Open 24 hours",
+      services: ["Prescription dispensing", "OTC medicines", "Insurance billing"],
+      open: true,
+    },
   },
   {
-    to: "/services",
-    title: "Diagnostic Lab",
-    subtitle: "Blood test & pathology",
+    id: "doctors",
+    label: "Doctors",
+    subtitle: "Find consultants & OPD rooms",
+    icon: Stethoscope,
+    emoji: "🩺",
+    badge: `${DOCTORS.filter((d) => d.available).length} On Duty`,
+    tone: "blue",
+    linkTo: "/doctors",
+  },
+  {
+    id: "laboratory",
+    label: "Laboratory",
+    subtitle: "Blood test & pathology · Level G",
     icon: FlaskConical,
-    gradient: "from-blue-500 to-cyan-600",
+    emoji: "🧪",
+    badge: "Walk-in",
+    tone: "cyan",
+    destination: {
+      name: "Diagnostic Laboratory",
+      floor: "G" as FloorId,
+      category: "laboratory" as const,
+      description: "Blood test, pathology, sample collection and fast-track test reports.",
+      hours: "6:00 AM – 10:00 PM",
+      services: ["Blood test", "Pathology", "Urine analysis", "Rapid results"],
+      open: true,
+    },
   },
   {
-    to: "/accessibility",
-    title: "Accessibility Mode",
-    subtitle: "Step-free & screen reader",
-    icon: Accessibility,
-    gradient: "from-purple-500 to-indigo-600",
+    id: "xray",
+    label: "X-Ray",
+    subtitle: "Digital radiography · Level B1",
+    icon: Radio,
+    emoji: "🩻",
+    badge: "No wait",
+    tone: "indigo",
+    destination: {
+      name: "X-Ray Department",
+      floor: "B1" as FloorId,
+      room: "B1-XR-04",
+      category: "imaging" as const,
+      description: "Full-body digital X-ray, chest imaging, dental and orthopaedic scans.",
+      hours: "Open 24 hours",
+      services: ["Chest X-Ray", "Dental X-Ray", "Bone X-Ray", "Fluoroscopy"],
+      open: true,
+    },
+  },
+  {
+    id: "mri",
+    label: "MRI Centre",
+    subtitle: "3T MRI scan · Level B1",
+    icon: Compass,
+    emoji: "🧲",
+    badge: "Available",
+    tone: "purple",
+    destination: {
+      name: "MRI Centre",
+      floor: "B1" as FloorId,
+      room: "B1-MRI-01",
+      category: "imaging" as const,
+      description: "High-field 3T Magnetic Resonance Imaging with quiet scan technology.",
+      hours: "8:00 AM – 8:00 PM",
+      services: ["Brain MRI", "Spine MRI", "Cardiac MRI", "Joint MRI"],
+      open: true,
+    },
+  },
+  {
+    id: "emergency",
+    label: "Emergency",
+    subtitle: "Casualty & Trauma · Level G",
+    icon: Siren,
+    emoji: "🚨",
+    badge: "Immediate",
+    tone: "rose",
+    destination: {
+      name: "Emergency / Casualty",
+      floor: "G" as FloorId,
+      room: "G-N-002",
+      category: "emergency" as const,
+      description: "24×7 Acute trauma, resuscitation and triage emergency entrance.",
+      hours: "Open 24 hours",
+      services: ["Trauma care", "Ambulance bay", "Resuscitation", "Immediate Triage"],
+      open: true,
+    },
   },
 ];
 
-const HOSPITAL_METRICS = [
-  {
-    title: "Emergency Status",
-    value: "Operational",
-    subtext: "2 min triage wait · 14 doctors on duty",
-    icon: Siren,
-    tone: "emerald",
-  },
-  {
-    title: "Lift Status",
-    value: "4 / 5 Active",
-    subtext: "Lift 2 optimal · Lift 3 maintenance",
-    icon: Layers,
-    tone: "blue",
-  },
-  {
-    title: "Crowd Density",
-    value: "Moderate (42%)",
-    subtext: "Main Atrium clear · OPD Wing moderate",
-    icon: Users,
-    tone: "cyan",
-  },
-  {
-    title: "Doctor Delays",
-    value: "On Schedule",
-    subtext: "Dr. Ananya Raghavan (+2 min lag)",
-    icon: Stethoscope,
-    tone: "emerald",
-  },
-  {
-    title: "Department Alerts",
-    value: "Cath Lab Live",
-    subtext: "Code Blue drill scheduled 3:00 PM @ Level 2",
-    icon: Radio,
-    tone: "amber",
-  },
+const QUICK_ACCESS_TONES: Record<string, string> = {
+  emerald: "bg-emerald-100 text-emerald-700",
+  blue: "bg-blue-100 text-blue-700",
+  cyan: "bg-cyan-100 text-cyan-700",
+  indigo: "bg-indigo-100 text-indigo-700",
+  purple: "bg-purple-100 text-purple-700",
+  rose: "bg-rose-100 text-rose-700",
+};
+
+// AI Assistant suggested prompts
+const AI_PROMPTS = [
+  { id: "doctor", text: "Find my doctor", icon: Stethoscope },
+  { id: "pharmacy", text: "Find the nearest pharmacy", icon: Pill },
+  { id: "mri", text: "How do I reach MRI?", icon: Compass },
+  { id: "appointment", text: "Show my appointment", icon: Calendar },
 ];
 
 function HomeScreen() {
-  const { user, a11y } = useAppState();
+  const {
+    a11y,
+    currentLocation,
+    hasVerifiedLocation,
+    setCurrentLocation,
+    facilityStatus,
+    appointment,
+    setDestination,
+  } = useAppState();
   const navigate = useNavigate();
-  const firstName = (user?.name ?? "Patient").split(" ")[0];
   const [searchQuery, setSearchQuery] = useState("");
-  const [showXaiDetails, setShowXaiDetails] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [aiHint, setAiHint] = useState<string | null>(null);
+  const [showStartPicker, setShowStartPicker] = useState(false);
+  const appointmentRef = useRef<HTMLDivElement>(null);
+
+  // Single-source-of-truth facility status items (matches A* graph & Navigate page)
+  const homeStatusCards = useMemo(() => {
+    const preferredIds = ["hs-2", "hs-3", "hs-6", "hs-9"];
+    return preferredIds
+      .map((id) => facilityStatus.find((s) => s.id === id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  }, [facilityStatus]);
+
+  // Search items across all doctors, departments, facilities and rooms
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+
+    const items: Array<{
+      id: string;
+      title: string;
+      subtitle: string;
+      category:
+        | "doctor"
+        | "department"
+        | "pharmacy"
+        | "laboratory"
+        | "imaging"
+        | "billing"
+        | "emergency"
+        | "service";
+      destination: Destination;
+    }> = [];
+
+    // Search Departments
+    for (const d of DEPARTMENTS) {
+      if (
+        d.name.toLowerCase().includes(q) ||
+        d.tags.some((t) => t.includes(q)) ||
+        d.wing.toLowerCase().includes(q)
+      ) {
+        items.push({
+          id: `dept-${d.id}`,
+          title: d.name,
+          subtitle: `Level ${d.floor} · ${d.wing} · ${d.waitMinutes}m wait`,
+          category: d.id === "emergency" ? "emergency" : "department",
+          destination: {
+            name: d.name,
+            floor: d.floor,
+            category: d.id === "emergency" ? "emergency" : "department",
+            description: `${d.name} located at ${d.wing}, Level ${d.floor}.`,
+            open: d.open,
+          },
+        });
+      }
+    }
+
+    // Search Facilities (Pharmacy, MRI, Lab, Billing, etc.)
+    for (const f of FACILITIES) {
+      if (
+        f.name.toLowerCase().includes(q) ||
+        f.type.toLowerCase().includes(q) ||
+        f.services.some((s) => s.toLowerCase().includes(q))
+      ) {
+        items.push({
+          id: `fac-${f.id}`,
+          title: f.name,
+          subtitle: `Level ${f.floor} · ${f.wing} · ${f.hours}`,
+          category: f.type,
+          destination: {
+            name: f.name,
+            floor: f.floor,
+            category: f.type,
+            description: `${f.name} offering ${f.services.join(", ")}.`,
+            hours: f.hours,
+            services: f.services,
+            open: f.open,
+          },
+        });
+      }
+    }
+
+    // Search Doctors
+    for (const doc of DOCTORS) {
+      if (
+        doc.name.toLowerCase().includes(q) ||
+        doc.speciality.toLowerCase().includes(q) ||
+        doc.room.toLowerCase().includes(q)
+      ) {
+        items.push({
+          id: `doc-${doc.id}`,
+          title: doc.name,
+          subtitle: `${doc.speciality} · Room ${doc.room} (Level ${doc.floor})`,
+          category: "doctor",
+          destination: {
+            name: doc.name,
+            floor: doc.floor,
+            room: doc.room,
+            category: "doctor",
+            doctorSpeciality: doc.speciality,
+            description: `Consultant ${doc.speciality} in Room ${doc.room}, Level ${doc.floor}.`,
+            open: doc.available,
+          },
+        });
+      }
+    }
+
+    // Deduplicate by title
+    const seen = new Set<string>();
+    return items
+      .filter((item) => {
+        if (seen.has(item.title)) return false;
+        seen.add(item.title);
+        return true;
+      })
+      .slice(0, 8);
+  }, [searchQuery]);
+
+  function handleSelectDestination(dest: Destination) {
+    setDestination(dest);
+    setSearchQuery("");
+    setSearchFocused(false);
+    navigate({ to: "/navigate" });
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate({ to: "/departments", search: { q: searchQuery } as any });
+    if (searchResults.length > 0) {
+      handleSelectDestination(searchResults[0]!.destination);
+    } else if (searchQuery.trim()) {
+      navigate({ to: "/departments" });
+    }
+  }
+
+  function handleAiPrompt(id: string) {
+    if (id === "pharmacy") {
+      const item = QUICK_ACCESS_ITEMS.find((i) => i.id === "pharmacy");
+      if (item?.destination) return handleSelectDestination(item.destination);
+    }
+    if (id === "mri") {
+      const item = QUICK_ACCESS_ITEMS.find((i) => i.id === "mri");
+      if (item?.destination) return handleSelectDestination(item.destination);
+    }
+    if (id === "doctor") {
+      navigate({ to: "/doctors" });
+      return;
+    }
+    if (id === "appointment") {
+      if (appointment) {
+        appointmentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      setAiHint(
+        "You don't have any upcoming appointments. Search above or use Quick Access to navigate anywhere in the hospital.",
+      );
+      window.setTimeout(() => setAiHint(null), 6000);
     }
   }
 
   return (
     <AppShell
-      title="Apollo Metro Institute"
-      subtitle="Ground Floor · Main Atrium · Anchor G-ATR-014"
-      action={<AgenticBadge label="Agentic AI Live" />}
+      title="MediNav AI"
+      subtitle={`${currentLocation.hospital} · Indoor Wayfinding`}
+      action={<AgenticBadge label="AI Positioning Live" />}
     >
-      {/* Top System Status Bar */}
-      <section className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-surface/90 px-4 py-2.5 shadow-elevation-1 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="flex items-center gap-1.5 font-medium text-foreground">
-            <Building2 className="size-3.5 text-primary" />
-            <strong className="font-semibold">Apollo Metro Institute</strong>
-          </span>
-          <span className="text-muted-foreground">•</span>
-          <span className="flex items-center gap-1 text-muted-foreground">
-            <MapPin className="size-3.5 text-secondary" /> Level G · Main Atrium
-          </span>
-          <span className="text-muted-foreground">•</span>
-          <span className="inline-flex items-center gap-1 text-accent font-medium">
-            <Radio className="size-3 animate-pulse" /> Anchor G-ATR-014 (±0.4m VIO)
-          </span>
-        </div>
-        <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
-          <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2 py-0.5 text-primary-container-foreground">
-            <Bot className="size-3" /> Agentic XAI Active
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-accent-container px-2 py-0.5 text-accent-container-foreground">
-            <Volume2 className="size-3" /> Voice Ready
-          </span>
-        </div>
-      </section>
-
-      {/* Main Hero & Appointment Dashboard Card */}
-      <section className="relative overflow-hidden rounded-3xl gradient-hero p-6 text-primary-foreground shadow-glow sm:p-8">
-        <div className="grid-blueprint absolute inset-0 opacity-10" aria-hidden="true" />
-        
-        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/20 px-3 py-1 text-xs font-semibold text-primary-foreground backdrop-blur-md">
-                <Sparkles className="size-3.5 animate-pulse text-cyan-300" />
-                Healthcare Intelligence System
+      <div className="space-y-6">
+        {/* ── 1. PROMINENT CURRENT LOCATION CARD ── */}
+        <section
+          className={`relative overflow-hidden rounded-3xl border p-5 shadow-sm sm:p-6 ${
+            hasVerifiedLocation
+              ? "border-blue-100 bg-gradient-to-br from-blue-50 via-white to-slate-50"
+              : "border-amber-200 bg-gradient-to-br from-amber-50/70 via-white to-slate-50"
+          }`}
+        >
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-700">
+              <span aria-hidden="true">📍</span> Current Indoor Location
+            </span>
+            {hasVerifiedLocation ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                <CheckCircle2 className="size-3 text-emerald-600" />
+                {currentLocation.locationSource === "qr"
+                  ? "Verified via QR Anchor"
+                  : currentLocation.locationSource === "arrival"
+                    ? "Updated on Arrival"
+                    : "Selected Manually"}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
-                <CheckCircle2 className="size-3" /> Verified Route
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100/80 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+                <AlertTriangle className="size-3 text-amber-700" /> Position Not Set
               </span>
-            </div>
-
-            <h1 className="mt-3 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">
-              Good day, {firstName}.
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-blue-100 sm:text-base">
-              Your appointment with <strong className="text-white font-semibold">Dr. Ananya Raghavan</strong> at Cardiology is today at <strong className="text-white font-semibold">10:40 AM</strong>.
-            </p>
-
-            {/* Quick Metrics Bar */}
-            <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {[
-                { label: "Next Destination", val: "Cardiology", sub: "Room 1-E-114" },
-                { label: "Est. Walk Time", val: "4 mins", sub: "210 metres" },
-                { label: "Token Queue", val: "Token C-042", sub: "3 ahead" },
-                { label: "Floor Level", val: "Level 1", sub: "Via Lift 2" },
-              ].map((m) => (
-                <div key={m.label} className="rounded-2xl bg-surface/15 p-3 backdrop-blur-md border border-white/10">
-                  <p className="text-[11px] font-medium text-blue-100/80">{m.label}</p>
-                  <p className="font-display text-base font-bold text-white">{m.val}</p>
-                  <p className="text-[10px] text-blue-200">{m.sub}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Action Buttons */}
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Button
-                asChild
-                size="lg"
-                className="ripple rounded-2xl bg-white text-primary hover:bg-white/95 font-semibold shadow-elevation-2"
-              >
-                <Link to="/navigate">
-                  <Navigation className="size-4" /> Start Turn-by-Turn Route
-                </Link>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="ghost"
-                className="ripple rounded-2xl text-white hover:bg-white/15 hover:text-white"
-              >
-                <Link to="/assistant">
-                  <MessagesSquare className="size-4" /> Ask MediNav AI
-                </Link>
-              </Button>
-            </div>
+            )}
           </div>
 
-          {/* AI Recommendation Spotlight Card inside Hero */}
-          <div className="flex flex-col justify-between rounded-2xl bg-surface/10 p-4 border border-white/15 backdrop-blur-md">
-            <div>
-              <div className="flex items-center justify-between text-xs text-blue-100">
-                <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-cyan-200">
-                  <Zap className="size-3.5 text-cyan-300 animate-pulse" /> Live AI Recommendation
-                </span>
-                <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
-                  99.8% Precision
-                </span>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <span
+                className={`grid size-14 shrink-0 place-items-center rounded-2xl text-white shadow-md ${
+                  hasVerifiedLocation ? "bg-blue-600 shadow-blue-500/20" : "bg-amber-600 shadow-amber-500/20"
+                }`}
+              >
+                <MapPin className="size-7" />
+              </span>
+              <div>
+                <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                  {hasVerifiedLocation ? currentLocation.floor : "Starting Location Required"}
+                </h1>
+                <p className="mt-0.5 text-sm font-semibold text-slate-700">
+                  {hasVerifiedLocation
+                    ? currentLocation.location
+                    : "Scan a QR code or select your starting point before navigating."}
+                  {hasVerifiedLocation && (
+                    <span className="ml-2 font-mono text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-md px-1.5 py-0.5">
+                      {currentLocation.anchorId}
+                    </span>
+                  )}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {hasVerifiedLocation
+                    ? currentLocation.locationSource === "qr"
+                      ? `${currentLocation.hospital} · Fixed to QR waypoint ${currentLocation.anchorId}`
+                      : `${currentLocation.hospital} · Indoor starting point selected`
+                    : "Signing in verifies your account only — it does not detect your indoor position."}
+                </p>
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-white sm:text-sm">
-                &ldquo;MediNav AI recommends taking <strong className="text-cyan-200 underline underline-offset-2">Lift 2</strong> because it is operational and currently less crowded, reducing your walking time by <strong className="text-emerald-300">2 minutes</strong>.&rdquo;
-              </p>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-white/10">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                asChild
+                size="sm"
+                variant={hasVerifiedLocation ? "outline" : "default"}
+                className={`h-9 rounded-xl font-semibold text-xs shadow-sm ${
+                  hasVerifiedLocation
+                    ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    : "bg-blue-600 text-white hover:bg-blue-700"
+                }`}
+              >
+                <Link to="/scan">
+                  <QrCode className="size-3.5" /> {hasVerifiedLocation ? "Rescan Anchor" : "Scan QR Code"}
+                </Link>
+              </Button>
               <Button
                 size="sm"
-                variant="ghost"
-                onClick={() => setShowXaiDetails(!showXaiDetails)}
-                className="h-8 w-full justify-between rounded-xl text-xs font-semibold text-cyan-100 hover:bg-white/15 hover:text-white"
+                variant="outline"
+                onClick={() => setShowStartPicker((v) => !v)}
+                className="h-9 rounded-xl border-slate-200 bg-white font-semibold text-xs text-slate-700 shadow-sm hover:bg-slate-50"
               >
-                <span>Why Lift 2? (View XAI Reasoning)</span>
-                <ArrowRight className={`size-3.5 transition-transform ${showXaiDetails ? "rotate-90" : ""}`} />
-              </Button>
-              {showXaiDetails && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-blue-100/90"
-                >
-                  <p>• Lift 3 is currently under routine maintenance.</p>
-                  <p>• Lift 2 has 24% occupancy compared to Lift 1 (78%).</p>
-                  <p>• Step-free A* routing optimization active for Level 1 transition.</p>
-                </motion.div>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Multi-modal Intelligent Search Bar */}
-      <section className="mt-6">
-        <form onSubmit={handleSearchSubmit} className="relative">
-          <div className="surface-card flex items-center gap-2 p-2 shadow-elevation-2 focus-within:ring-2 focus-within:ring-primary">
-            <Search className="ml-3 size-5 shrink-0 text-primary" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search departments, doctors, rooms, labs or services..."
-              className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-muted-foreground"
-            />
-
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ripple size-9 rounded-xl text-primary hover:bg-primary-container"
-                onClick={() => speak("Where would you like to navigate?", a11y.voiceGuidance)}
-                aria-label="Voice input search"
-              >
-                <Mic className="size-4" />
+                <MapPin className="size-3.5 text-blue-600" /> Select Starting Point
               </Button>
               <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ripple size-9 rounded-xl text-secondary hover:bg-secondary-container"
-                onClick={() => navigate({ to: "/scan" })}
-                aria-label="Scan QR code"
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-9 rounded-xl border-slate-200 bg-white font-semibold text-xs text-slate-700 shadow-sm hover:bg-slate-50"
               >
-                <QrCode className="size-4" />
-              </Button>
-              <Button
-                type="submit"
-                className="ripple h-9 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-elevation-1"
-              >
-                Search
-              </Button>
-            </div>
-          </div>
-        </form>
-      </section>
-
-      {/* Live Hospital Intelligence Metrics Grid */}
-      <section className="mt-7">
-        <SectionHeading
-          title="Live Hospital Intelligence"
-          subtitle="Real-time campus telemetry & facility monitors"
-        />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {HOSPITAL_METRICS.map((m) => (
-            <motion.div
-              key={m.title}
-              whileHover={{ y: -3 }}
-              transition={{ duration: 0.2 }}
-              className="surface-card flex flex-col justify-between p-4 shadow-elevation-1 transition-all hover:shadow-elevation-3"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{m.title}</span>
-                  <m.icon className="size-4 text-primary" />
-                </div>
-                <p className="mt-2 font-display text-base font-bold text-foreground">{m.value}</p>
-              </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{m.subtext}</p>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* Quick Action Cards Grid */}
-      <section className="mt-8">
-        <SectionHeading
-          title="Hospital Navigation & Services"
-          subtitle="One-tap access to all hospital amenities and wayfinding"
-        />
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {QUICK_ACTIONS.map((action) => {
-            const Icon = action.icon;
-            return (
-              <Link key={action.title} to={action.to}>
-                <motion.div
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="surface-card group relative flex items-start gap-4 p-4 transition-all duration-200 hover:shadow-elevation-3"
-                >
-                  <span className={`grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${action.gradient} text-white shadow-elevation-2`}>
-                    <Icon className="size-6 transition-transform group-hover:scale-110" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-display text-sm font-bold text-foreground group-hover:text-primary transition-colors">
-                        {action.title}
-                      </h3>
-                      {action.badge && (
-                        <span className="rounded-full bg-primary-container px-2 py-0.5 text-[10px] font-bold text-primary-container-foreground">
-                          {action.badge}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">{action.subtitle}</p>
-                  </div>
-                </motion.div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Recent Destinations & Hospital Announcements */}
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <section>
-          <SectionHeading
-            title="Recent Destinations"
-            action={
-              <Link to="/history" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                <History className="size-3.5" /> View all
-              </Link>
-            }
-          />
-          <ul className="space-y-2.5">
-            {HISTORY.slice(0, 3).map((h) => (
-              <li key={h.id}>
-                <Link
-                  to="/navigate"
-                  className="surface-card flex items-center gap-3.5 p-3.5 transition-all hover:shadow-elevation-2"
-                >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary-container text-primary">
-                    <Compass className="size-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-foreground">{h.destination}</p>
-                    <p className="truncate text-xs text-muted-foreground">{h.date} · Level {h.floor}</p>
-                  </div>
-                  <StatPill label="min walk" value={String(h.durationMin)} tone="primary" />
+                <Link to="/navigate">
+                  <Compass className="size-3.5 text-blue-600" /> View Map
                 </Link>
-              </li>
-            ))}
-          </ul>
+              </Button>
+            </div>
+          </div>
+
+          {showStartPicker && (
+            <div className="mt-4 border-t border-slate-200/80 pt-3">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Choose a verified starting point
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {VERIFIED_START_LOCATIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setCurrentLocation({
+                        hospital: "Apollo Metro Institute",
+                        floor: opt.floor,
+                        floorId: opt.floorId,
+                        location: opt.location,
+                        anchorId: opt.anchorId,
+                        locationSource: "manual",
+                      });
+                      setShowStartPicker(false);
+                    }}
+                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs transition-colors hover:border-blue-400 hover:bg-blue-50/50"
+                  >
+                    <div>
+                      <p className="font-bold text-slate-900">{opt.label}</p>
+                      <p className="text-[10px] font-mono text-slate-500">{opt.anchorId}</p>
+                    </div>
+                    <ChevronRight className="size-3.5 text-blue-600" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
-        <section>
-          <SectionHeading title="Hospital Updates & Bulletins" />
-          <div className="space-y-3">
-            {HOSPITAL_UPDATES.map((u) => (
-              <article key={u.id} className="surface-card p-4 transition-all hover:shadow-elevation-2">
-                <div className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-primary" />
-                  <h3 className="font-display text-sm font-bold text-foreground">{u.title}</h3>
+        {/* ── 2. DESTINATION SEARCH (MAIN HERO ACTION) ── */}
+        <section className="relative">
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-md shadow-slate-200/50 sm:p-6">
+            <label htmlFor="main-destination-search" className="block text-center sm:text-left">
+              <span className="block font-display text-xl font-bold text-slate-900 sm:text-2xl">
+                Where do you want to go?
+              </span>
+              <span className="mt-1 block text-xs text-slate-500 sm:text-sm">
+                Search doctors, departments, rooms, labs, pharmacy or emergency
+              </span>
+            </label>
+
+            <form onSubmit={handleSearchSubmit} className="relative mt-4">
+              <div className="flex items-center gap-2 rounded-2xl border-2 border-slate-200 bg-slate-50/70 px-4 py-2 transition-all focus-within:border-blue-600 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-100">
+                <Search className="size-5 shrink-0 text-blue-600" />
+                <input
+                  id="main-destination-search"
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  placeholder="e.g. Pharmacy, MRI, Billing, Dr. Raghavan, Room 1-E-114..."
+                  className="min-w-0 flex-1 bg-transparent py-2 text-sm sm:text-base font-medium text-slate-900 outline-none placeholder:text-slate-400"
+                  autoComplete="off"
+                />
+
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+                    aria-label="Clear search input"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+
+                <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 rounded-xl text-blue-600 hover:bg-blue-50"
+                    onClick={() => speak("Where would you like to navigate?", a11y.voiceGuidance)}
+                    aria-label="Voice input search"
+                    title="Speak destination"
+                  >
+                    <Mic className="size-4" />
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="h-9 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+                  >
+                    Find Route
+                  </Button>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{u.body}</p>
-              </article>
-            ))}
+              </div>
+
+              {/* Autocomplete Dropdown */}
+              <AnimatePresence>
+                {searchFocused && searchQuery.trim().length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    className="absolute inset-x-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                  >
+                    {searchResults.length > 0 ? (
+                      <ul className="space-y-1">
+                        {searchResults.map((res) => (
+                          <li key={res.id}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectDestination(res.destination)}
+                              className="flex w-full items-center justify-between rounded-xl p-3 text-left transition-colors hover:bg-blue-50"
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-100/70 text-blue-700">
+                                  {res.category === "pharmacy" && <Pill className="size-4" />}
+                                  {res.category === "doctor" && <Stethoscope className="size-4" />}
+                                  {res.category === "laboratory" && (
+                                    <FlaskConical className="size-4" />
+                                  )}
+                                  {res.category === "imaging" && <Radio className="size-4" />}
+                                  {res.category === "emergency" && (
+                                    <Siren className="size-4 text-rose-600" />
+                                  )}
+                                  {res.category === "department" && (
+                                    <Building2 className="size-4" />
+                                  )}
+                                  {res.category === "billing" && <FileText className="size-4" />}
+                                  {res.category === "service" && <Zap className="size-4" />}
+                                </span>
+                                <div>
+                                  <p className="text-sm font-bold text-slate-900">{res.title}</p>
+                                  <p className="text-xs text-slate-500">{res.subtitle}</p>
+                                </div>
+                              </div>
+                              <span className="flex items-center gap-1 text-xs font-semibold text-blue-600">
+                                Select <ChevronRight className="size-3.5" />
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="p-4 text-center text-xs text-slate-500">
+                        No hospital locations matched &ldquo;{searchQuery}&rdquo;. Try
+                        &ldquo;Pharmacy&rdquo;, &ldquo;MRI&rdquo;, or &ldquo;Billing&rdquo;.
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </form>
           </div>
         </section>
+
+        {/* ── 3. QUICK ACCESS DESTINATIONS ── */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-900">Quick Access</h2>
+              <p className="text-xs text-slate-500">
+                One-tap hospital wayfinding to frequently visited facilities
+              </p>
+            </div>
+            <Link to="/departments" className="text-xs font-semibold text-blue-600 hover:underline">
+              All Departments →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {QUICK_ACCESS_ITEMS.map((item) => {
+              const tile = `grid size-11 shrink-0 place-items-center rounded-2xl text-2xl shadow-sm ${
+                QUICK_ACCESS_TONES[item.tone] ?? "bg-blue-100"
+              } group-hover:scale-105 transition-transform`;
+
+              const cardInner = (
+                <>
+                  <div className="flex w-full items-start justify-between">
+                    <span className={tile}>{item.emoji}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        item.tone === "emerald" || item.tone === "rose"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  </div>
+                  <div className="mt-3">
+                    <h3 className="font-display text-sm font-bold text-slate-900 group-hover:text-blue-600">
+                      {item.label}
+                    </h3>
+                    <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
+                      {item.subtitle}
+                    </p>
+                  </div>
+                  <ArrowRight className="mt-2 size-3.5 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-blue-600" />
+                </>
+              );
+
+              if (item.linkTo) {
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.linkTo}
+                    className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+                  >
+                    {cardInner}
+                  </Link>
+                );
+              }
+
+              return (
+                <motion.button
+                  key={item.id}
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => {
+                    if (item.destination) handleSelectDestination(item.destination);
+                  }}
+                  className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+                >
+                  {cardInner}
+                </motion.button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ── 4. APPOINTMENT (ONLY SHOWN IF USER HAS AN ACTIVE APPOINTMENT) ── */}
+        {appointment && (
+          <section
+            ref={appointmentRef}
+            className="rounded-3xl border border-blue-200 bg-blue-50/60 p-5 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="grid size-8 place-items-center rounded-xl bg-blue-600 text-white">
+                  <Calendar className="size-4" />
+                </span>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                    Confirmed Appointment
+                  </span>
+                  <h3 className="font-display text-base font-bold text-slate-900">
+                    {appointment.doctorName}
+                  </h3>
+                </div>
+              </div>
+              <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-blue-700 shadow-sm border border-blue-100">
+                {appointment.time} · Token {appointment.token}
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+              <div className="rounded-xl bg-white p-2.5 border border-blue-100">
+                <span className="text-slate-500">Department</span>
+                <p className="font-bold text-slate-900">{appointment.department}</p>
+              </div>
+              <div className="rounded-xl bg-white p-2.5 border border-blue-100">
+                <span className="text-slate-500">OPD Room</span>
+                <p className="font-bold text-slate-900">{appointment.room}</p>
+              </div>
+              <div className="rounded-xl bg-white p-2.5 border border-blue-100">
+                <span className="text-slate-500">Level</span>
+                <p className="font-bold text-slate-900">Level {appointment.floor}</p>
+              </div>
+              <div className="rounded-xl bg-white p-2.5 border border-blue-100">
+                <span className="text-slate-500">Queue Status</span>
+                <p className="font-bold text-slate-900">{appointment.waitingAhead} ahead</p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex gap-2">
+              <Button
+                size="sm"
+                className="rounded-xl bg-blue-600 font-semibold text-xs text-white hover:bg-blue-700"
+                onClick={() =>
+                  handleSelectDestination({
+                    name: appointment.doctorName,
+                    floor: appointment.floor,
+                    room: appointment.room,
+                    category: "doctor",
+                    doctorSpeciality: appointment.specialty,
+                    description: `Appointment with ${appointment.doctorName} at ${appointment.department}.`,
+                  })
+                }
+              >
+                <Navigation className="size-3.5" /> Navigate to Room {appointment.room}
+              </Button>
+            </div>
+          </section>
+        )}
+
+        {/* ── 5. AI ASSISTANT SECTION ── */}
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-2xl bg-blue-600 text-white shadow-sm">
+                <Bot className="size-5" />
+              </span>
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+                  MediNav AI Assistant
+                </span>
+                <h3 className="font-display text-base font-bold text-slate-900">
+                  How can I help you today?
+                </h3>
+              </div>
+            </div>
+            <Button
+              asChild
+              size="sm"
+              variant="ghost"
+              className="rounded-xl text-xs font-semibold text-blue-600"
+            >
+              <Link to="/assistant">
+                Open Chat <ArrowRight className="ml-1 size-3.5" />
+              </Link>
+            </Button>
+          </div>
+
+          <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+            Ask any question about doctors, room locations, prescription pickups, or step-free
+            routes.
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {AI_PROMPTS.map((prompt) => (
+              <button
+                key={prompt.id}
+                type="button"
+                onClick={() => handleAiPrompt(prompt.id)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <prompt.icon className="size-3 text-blue-600" />
+                <span>&ldquo;{prompt.text}&rdquo;</span>
+              </button>
+            ))}
+          </div>
+
+          {aiHint && (
+            <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              {aiHint}
+            </p>
+          )}
+        </section>
+
+        {/* ── 6. COMPACT LIVE HOSPITAL STATUS ── */}
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+              <h3 className="font-display text-sm font-bold text-slate-900">
+                Live Hospital Status
+              </h3>
+            </div>
+            <span className="text-[11px] font-medium text-slate-400">
+              Updated live · Campus telemetry
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {homeStatusCards.map((st) => {
+              const isOk = st.status === "operational";
+              const statusLabel =
+                st.status === "operational"
+                  ? "Operational"
+                  : st.status === "maintenance"
+                    ? "Maintenance"
+                    : st.status === "closed"
+                      ? "Closed"
+                      : "Busy";
+              return (
+                <div
+                  key={st.id}
+                  className={`rounded-2xl border p-3 ${
+                    isOk
+                      ? "border-emerald-100 bg-emerald-50/50"
+                      : "border-amber-200 bg-amber-50/60"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-slate-900">{st.title}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        isOk
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {isOk ? (
+                        <CheckCircle2 className="size-2.5" />
+                      ) : (
+                        <AlertTriangle className="size-2.5" />
+                      )}
+                      {statusLabel}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500">{st.detail}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ── RECENT RECENT DESTINATIONS / ANNOUNCEMENTS ── */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-display text-sm font-bold text-slate-900">Recent Destinations</h3>
+              <Link to="/history" className="text-xs font-semibold text-blue-600 hover:underline">
+                History
+              </Link>
+            </div>
+            <ul className="space-y-2">
+              {HISTORY.slice(0, 3).map((h) => {
+                const [cleanName, roomPart] = h.destination.split(" — Room ");
+                return (
+                  <li key={h.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelectDestination({
+                          name: cleanName || h.destination,
+                          floor: h.floor,
+                          ...(roomPart ? { room: roomPart.trim() } : {}),
+                          category: "department",
+                        })
+                      }
+                      className="flex w-full items-center justify-between rounded-xl p-2.5 text-left transition-colors hover:bg-slate-50"
+                    >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600">
+                        <MapPin className="size-3.5" />
+                      </span>
+                      <div className="truncate">
+                        <p className="truncate text-xs font-bold text-slate-800">{h.destination}</p>
+                        <p className="text-[10px] text-slate-400">
+                          Level {h.floor} · {h.date}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[11px] font-semibold text-blue-600">
+                      {h.durationMin} min
+                    </span>
+                  </button>
+                </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 className="font-display text-sm font-bold text-slate-900 mb-3">
+              Campus Wayfinding Notice
+            </h3>
+            <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5 text-xs">
+              <div className="flex items-center gap-1.5 font-bold text-blue-900">
+                <Compass className="size-3.5 text-blue-600" />
+                Step-Free A* Navigation Active
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                All routes prioritize operational elevators, wide ramp corridors, and visual wall QR
+                anchors for wheelchair and low-vision accessibility.
+              </p>
+            </div>
+          </section>
+        </div>
       </div>
     </AppShell>
   );
 }
-

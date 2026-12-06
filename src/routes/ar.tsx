@@ -20,18 +20,16 @@ export const Route = createFileRoute("/ar")({
 });
 
 function ArScreen() {
-  const { destination, a11y } = useAppState();
-  const target = destination?.name ?? "Cardiology";
-  const [distance, setDistance] = useState(46);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setDistance((d) => (d > 5 ? d - 3 : 46)), 1400);
-    return () => window.clearInterval(id);
-  }, []);
+  const { destination, route, currentLocation, hasVerifiedLocation, a11y } = useAppState();
+  const target = destination?.name ?? "None selected";
+  const hasRoute = Boolean(destination && route);
+  const distance = route ? route.totalDistanceM : 0;
+  const etaMin = route ? route.estimatedMinutes : 0;
+  const primaryInstruction = route?.steps[0]?.text;
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-foreground text-background">
-      {/* WebXR camera passthrough placeholder */}
+      {/* Simulated AR passthrough overlay */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,oklch(0.42_0.05_255)_0%,oklch(0.18_0.03_264)_70%)]" aria-hidden="true" />
       <div className="grid-blueprint absolute inset-0 opacity-10" aria-hidden="true" />
 
@@ -48,18 +46,33 @@ function ArScreen() {
 
       <header className="relative z-10 flex items-center justify-between gap-3 px-5 pt-6">
         <span className="inline-flex items-center gap-2 rounded-full bg-background/15 px-3 py-1.5 text-xs font-semibold backdrop-blur">
-          <ScanEye className="size-4 text-secondary" /> AR mode · WebXR
+          <ScanEye className="size-4 text-secondary" /> AR Preview · Simulated Overlay
         </span>
         <span className="rounded-full bg-background/15 px-3 py-1.5 text-xs font-medium backdrop-blur">
-          VIO tracking: stable
+          {hasVerifiedLocation ? `Origin: ${currentLocation.anchorId}` : "Origin not set"}
         </span>
       </header>
 
       <div className="absolute inset-x-5 top-28 z-10 rounded-3xl bg-background/15 p-4 backdrop-blur-xl">
         <p className="flex items-center gap-2 text-sm font-semibold">
-          <CornerUpRight className="size-5 text-accent" /> Turn right in {distance} m
+          <CornerUpRight className="size-5 text-accent" />{" "}
+          {!hasVerifiedLocation
+            ? "Select starting location first"
+            : hasRoute
+              ? primaryInstruction || `Follow route to ${target}`
+              : destination
+                ? "No available route"
+                : "Select a destination"}
         </p>
-        <p className="mt-1 text-xs text-background/75">Continue along the East corridor towards {target}</p>
+        <p className="mt-1 text-xs text-background/75">
+          {!hasVerifiedLocation
+            ? "Scan a QR anchor or set your starting point on the Navigation page."
+            : hasRoute
+              ? `A* route from ${currentLocation.location} to ${target} (${distance} m total)`
+              : destination
+                ? `Cannot reach ${target} under current facility or accessibility restrictions.`
+                : "Select a destination on the map to begin AR wayfinding"}
+        </p>
       </div>
 
       <div className="absolute inset-x-5 bottom-8 z-10 space-y-3">
@@ -67,8 +80,8 @@ function ArScreen() {
           <div className="grid grid-cols-3 gap-2 text-center">
             {[
               { label: "Destination", value: target },
-              { label: "Remaining", value: `${distance + 120} m` },
-              { label: "ETA", value: "3 min" },
+              { label: "Total Distance", value: hasRoute ? `${distance} m` : "--" },
+              { label: "ETA", value: hasRoute ? `${etaMin} min` : "--" },
             ].map((s) => (
               <div key={s.label}>
                 <p className="truncate font-display text-sm font-semibold">{s.value}</p>
@@ -80,7 +93,14 @@ function ArScreen() {
         <div className="grid grid-cols-2 gap-2">
           <Button
             className="ripple h-13 rounded-2xl"
-            onClick={() => speak(`Turn right in ${distance} metres, then continue towards ${target}`, a11y.voiceGuidance)}
+            onClick={() =>
+              speak(
+                hasRoute && primaryInstruction
+                  ? `${primaryInstruction}. Total distance ${distance} metres.`
+                  : "No active route selected. Please select a starting location and destination on the map.",
+                a11y.voiceGuidance,
+              )
+            }
           >
             <Volume2 className="size-5" /> Voice guidance
           </Button>

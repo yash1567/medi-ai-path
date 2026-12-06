@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Ambulance, HeartPulse, PhoneCall, Siren, TriangleAlert, Volume2 } from "lucide-react";
 import { FloorMap } from "@/components/floor-map";
 import { Button } from "@/components/ui/button";
-import { speak } from "@/lib/app-state";
+import { buildNavigationRoute, speak, useAppState } from "@/lib/app-state";
+import { getUnavailableFacilityKeys } from "@/lib/hospital-data";
 
 export const Route = createFileRoute("/emergency")({
   head: () => ({
@@ -21,13 +22,45 @@ export const Route = createFileRoute("/emergency")({
 });
 
 function EmergencyScreen() {
+  const { currentLocation, hasVerifiedLocation, a11y, routePreferences, facilityStatus } = useAppState();
   const [seconds, setSeconds] = useState(0);
 
+  const unavailableFacilities = useMemo(
+    () => getUnavailableFacilityKeys(facilityStatus),
+    [facilityStatus],
+  );
+
+  const emergencyRoute = useMemo(() => {
+    if (!hasVerifiedLocation) return null;
+    return buildNavigationRoute(
+      currentLocation,
+      { name: "Emergency / Casualty", floor: "G", room: "G-N-002", category: "emergency" },
+      true,
+      routePreferences,
+      unavailableFacilities,
+    );
+  }, [hasVerifiedLocation, currentLocation, routePreferences, unavailableFacilities]);
+
+  const distanceText = emergencyRoute
+    ? `${emergencyRoute.totalDistanceM} m away`
+    : hasVerifiedLocation
+      ? "Cross-floor lift unavailable"
+      : "Ground Floor, North Entrance (Room G-N-002)";
+
+  const primaryGuidance = emergencyRoute?.steps[0]?.text
+    ? emergencyRoute.steps.map((s) => s.text).slice(0, 2).join(" ")
+    : "Proceed to the Ground Floor North Entrance (Room G-N-002) for immediate 24×7 Emergency triage.";
+
   useEffect(() => {
-    speak("Emergency mode active. Follow the red route to Casualty at the North Entrance, 95 metres ahead.", true);
+    speak(
+      emergencyRoute
+        ? `Emergency mode active. Emergency Casualty is ${emergencyRoute.totalDistanceM} metres away. ${primaryGuidance}`
+        : `Emergency mode active. ${primaryGuidance}`,
+      a11y.voiceGuidance,
+    );
     const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [emergencyRoute, primaryGuidance, a11y.voiceGuidance]);
 
   return (
     <div className="min-h-dvh bg-destructive-container pb-10">
@@ -36,7 +69,7 @@ function EmergencyScreen() {
           <Siren className="size-6 shrink-0 animate-pulse" />
           <div className="min-w-0">
             <h1 className="truncate font-display text-lg font-semibold">Emergency mode active</h1>
-            <p className="truncate text-xs opacity-90">Triage desk notified · {seconds}s elapsed</p>
+            <p className="truncate text-xs opacity-90">Priority casualty guidance · {seconds}s elapsed</p>
           </div>
         </div>
       </header>
@@ -44,13 +77,20 @@ function EmergencyScreen() {
       <div className="mx-auto max-w-3xl space-y-4 px-5 pt-5">
         <section className="surface-card animate-rise border-destructive/30 p-5">
           <p className="flex items-center gap-2 text-sm font-semibold text-destructive">
-            <TriangleAlert className="size-5" /> Emergency / Casualty — 95 m away
+            <TriangleAlert className="size-5" /> Emergency / Casualty — {distanceText}
           </p>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            Ground floor, North Entrance. Fastest step-free route selected — no lifts required. Staff have been alerted to
-            expect you.
+            {primaryGuidance}
           </p>
-          <FloorMap floor="G" destination="Emergency" className="mt-4 h-56" />
+          <FloorMap
+            floor="G"
+            destination="Emergency"
+            currentLocation={currentLocation}
+            route={emergencyRoute}
+            unavailableFacilities={unavailableFacilities}
+            wheelchair
+            className="mt-4 h-56"
+          />
         </section>
 
         <div className="grid gap-2 sm:grid-cols-2">
@@ -63,19 +103,19 @@ function EmergencyScreen() {
             size="lg"
             variant="outline"
             className="ripple h-14 rounded-2xl bg-surface text-base"
-            onClick={() => speak("Continue straight for 40 metres, then turn left towards the North Entrance.", true)}
+            onClick={() => speak(primaryGuidance, true)}
           >
             <Volume2 className="size-5" /> Repeat voice guidance
           </Button>
         </div>
 
         <section className="surface-card p-5">
-          <h2 className="font-display text-sm font-semibold">While you walk</h2>
+          <h2 className="font-display text-sm font-semibold">Emergency Instructions</h2>
           <ul className="mt-3 space-y-3">
             {[
               { icon: HeartPulse, text: "Keep the patient still and seated if they feel faint." },
-              { icon: Ambulance, text: "A porter with a wheelchair has been dispatched to the atrium." },
-              { icon: Siren, text: "Show this screen at the triage desk to skip registration." },
+              { icon: Ambulance, text: "Ground Floor North Entrance (Room G-N-002) handles 24×7 immediate triage." },
+              { icon: Siren, text: "Call 108 immediately if ambulance transport is needed." },
             ].map(({ icon: Icon, text }) => (
               <li key={text} className="flex gap-3 text-sm leading-relaxed text-muted-foreground">
                 <Icon className="mt-0.5 size-4 shrink-0 text-destructive" />

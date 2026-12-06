@@ -1,5 +1,20 @@
 import { useState } from "react";
-import { Sparkles, Info, ChevronRight, CheckCircle2, AlertTriangle, ShieldCheck, Zap } from "lucide-react";
+import {
+  Sparkles,
+  Info,
+  ChevronRight,
+  CheckCircle2,
+  AlertTriangle,
+  ShieldCheck,
+  Zap,
+  Calendar,
+  Clock,
+  MapPin,
+  Navigation,
+  Ticket,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -38,7 +53,7 @@ export function ExplainCard({
   className,
 }: {
   reasons: string[];
-  confidence: number;
+  confidence?: number;
   title?: string;
   className?: string;
 }) {
@@ -57,23 +72,18 @@ export function ExplainCard({
           </span>
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-secondary-container-foreground">{title}</span>
-            <p className="text-[11px] text-muted-foreground">MediNav Agentic XAI Reasoner v2.4</p>
+            <p className="text-[11px] text-muted-foreground">MediNav AI Route Analysis</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-secondary-container px-2.5 py-1 text-[11px] font-semibold text-secondary-container-foreground border border-secondary/20">
-            {Math.round(confidence * 100)}% confidence
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 text-xs font-medium text-secondary-container-foreground hover:bg-secondary/10"
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? "Hide trace" : "View reasoning"}
-            <ChevronRight className={cn("ml-1 size-3.5 transition-transform duration-200", expanded && "rotate-90")} />
-          </Button>
-        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 text-xs font-medium text-secondary-container-foreground hover:bg-secondary/10"
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Hide" : "View details"}
+          <ChevronRight className={cn("ml-1 size-3.5 transition-transform duration-200", expanded && "rotate-90")} />
+        </Button>
       </div>
 
       <AnimatePresence>
@@ -160,4 +170,182 @@ export function SkeletonCard({ className }: { className?: string }) {
     </div>
   );
 }
+
+/* ── New reusable components for redesign ── */
+
+export function AppointmentCard({
+  doctorName,
+  specialty,
+  department,
+  time,
+  room,
+  floor,
+  token,
+  waitingAhead,
+  onNavigate,
+}: {
+  doctorName: string;
+  specialty: string;
+  department: string;
+  time: string;
+  room: string;
+  floor: string;
+  token: string;
+  waitingAhead: number;
+  onNavigate?: () => void;
+}) {
+  return (
+    <div className="surface-card appointment-accent-border overflow-hidden p-4 shadow-elevation-1">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Calendar className="size-4 text-primary" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-primary">Today's Appointment</span>
+          </div>
+          <h3 className="mt-2 font-display text-sm font-bold text-foreground">{doctorName}</h3>
+          <p className="text-xs text-muted-foreground">{specialty} · {department}</p>
+        </div>
+        <span className="shrink-0 rounded-xl bg-primary-container px-3 py-1.5 text-xs font-bold text-primary-container-foreground">
+          {time}
+        </span>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="rounded-xl bg-muted/60 p-2 text-center">
+          <MapPin className="mx-auto size-3.5 text-muted-foreground" />
+          <p className="mt-0.5 text-[11px] font-bold text-foreground">Room {room}</p>
+          <p className="text-[10px] text-muted-foreground">Level {floor}</p>
+        </div>
+        <div className="rounded-xl bg-muted/60 p-2 text-center">
+          <Ticket className="mx-auto size-3.5 text-muted-foreground" />
+          <p className="mt-0.5 text-[11px] font-bold text-foreground">{token}</p>
+          <p className="text-[10px] text-muted-foreground">Token</p>
+        </div>
+        <div className="rounded-xl bg-muted/60 p-2 text-center">
+          <Users className="mx-auto size-3.5 text-muted-foreground" />
+          <p className="mt-0.5 text-[11px] font-bold text-foreground">{waitingAhead} ahead</p>
+          <p className="text-[10px] text-muted-foreground">Waiting</p>
+        </div>
+      </div>
+
+      {onNavigate && (
+        <Button
+          size="sm"
+          className="ripple mt-3 w-full rounded-xl font-semibold"
+          onClick={onNavigate}
+        >
+          <Navigation className="size-3.5" /> Navigate to appointment
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function HospitalStatusRow({
+  title,
+  status,
+  detail,
+}: {
+  title: string;
+  status: "operational" | "busy" | "maintenance" | "closed";
+  detail: string;
+}) {
+  const dotClass = {
+    operational: "status-dot-online",
+    busy: "status-dot-warning",
+    maintenance: "status-dot-warning",
+    closed: "status-dot-offline",
+  }[status];
+
+  const statusLabel = {
+    operational: "Active",
+    busy: "Busy",
+    maintenance: "Maintenance",
+    closed: "Closed",
+  }[status];
+
+  return (
+    <div className="flex items-center gap-3 py-2.5">
+      <span className={dotClass} />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="text-[11px] text-muted-foreground">{detail}</p>
+      </div>
+      <span className={cn(
+        "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold",
+        status === "operational" && "bg-accent-container text-accent-container-foreground",
+        status === "busy" && "bg-warning-container text-warning-foreground",
+        status === "maintenance" && "bg-warning-container text-warning-foreground",
+        status === "closed" && "bg-destructive-container text-destructive-container-foreground",
+      )}>
+        {statusLabel}
+      </span>
+    </div>
+  );
+}
+
+export function QuickDestinationButton({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="destination-chip shrink-0"
+    >
+      <Icon className="size-4 text-primary" />
+      {label}
+    </button>
+  );
+}
+
+export function RouteFactorItem({
+  icon: Icon,
+  label,
+  value,
+  positive = true,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  positive?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-3 py-2">
+      <span className={cn(
+        "grid size-8 shrink-0 place-items-center rounded-xl",
+        positive ? "bg-accent-container text-accent-container-foreground" : "bg-warning-container text-warning-foreground",
+      )}>
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        <p className="text-[11px] text-muted-foreground">{value}</p>
+      </div>
+      {positive ? (
+        <CheckCircle2 className="size-4 shrink-0 text-accent" />
+      ) : (
+        <AlertTriangle className="size-4 shrink-0 text-warning" />
+      )}
+    </div>
+  );
+}
+
+export function GoogleGlyph({ className = "size-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.6Z" />
+      <path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5Z" />
+      <path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4l3.8-3Z" />
+      <path fill="#EA4335" d="M12 5.4c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3c.9-2.7 3.4-4.4 6.4-4.4Z" />
+    </svg>
+  );
+}
+
 

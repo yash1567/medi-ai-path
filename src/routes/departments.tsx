@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Accessibility, Clock, MapPin, Search } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState, StatPill } from "@/components/primitives";
 import { Button } from "@/components/ui/button";
-import { DEPARTMENTS, FLOORS } from "@/lib/hospital-data";
+import { DEPARTMENTS, FLOORS, type Department } from "@/lib/hospital-data";
+import { subscribeDepartments } from "@/lib/firestore-service";
 import { useAppState } from "@/lib/app-state";
 
 export const Route = createFileRoute("/departments")({
@@ -23,23 +24,31 @@ export const Route = createFileRoute("/departments")({
 });
 
 function DepartmentsScreen() {
+  const [departmentsList, setDepartmentsList] = useState<Department[]>(DEPARTMENTS);
   const [query, setQuery] = useState("");
   const [floor, setFloor] = useState<string>("all");
   const { setDestination } = useAppState();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    const unsub = subscribeDepartments((depts) => {
+      setDepartmentsList(depts);
+    });
+    return () => unsub();
+  }, []);
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return DEPARTMENTS.filter((d) => {
+    return departmentsList.filter((d) => {
       const matchesFloor = floor === "all" || d.floor === floor;
       const matchesQuery =
         !q || d.name.toLowerCase().includes(q) || d.tags.some((t) => t.includes(q)) || d.wing.toLowerCase().includes(q);
       return matchesFloor && matchesQuery;
     });
-  }, [query, floor]);
+  }, [departmentsList, query, floor]);
 
   return (
-    <AppShell title="Departments" subtitle={`${results.length} of ${DEPARTMENTS.length} matching`}>
+    <AppShell title="Departments" subtitle={`${results.length} of ${departmentsList.length} matching`}>
       <div className="surface-card sticky top-[4.6rem] z-20 flex items-center gap-3 px-4 py-3">
         <Search className="size-5 shrink-0 text-muted-foreground" />
         <label htmlFor="dept-search" className="sr-only">
@@ -110,7 +119,7 @@ function DepartmentsScreen() {
                 Navigate
               </Button>
               <Button asChild size="sm" variant="outline" className="ripple rounded-full">
-                <Link to="/doctors">See doctors</Link>
+                <Link to="/doctors" search={{ dept: d.id }}>See doctors</Link>
               </Button>
               <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock className="size-3.5" /> Updated live

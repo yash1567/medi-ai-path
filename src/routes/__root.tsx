@@ -10,9 +10,10 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
+import { reportRuntimeError } from "../lib/error-reporting";
 import { AppStateProvider } from "../lib/app-state";
 import { Toaster } from "../components/ui/sonner";
+import { initializeNavigationGraph } from "../lib/firestore-service";
 
 function NotFoundComponent() {
   return (
@@ -40,7 +41,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    reportRuntimeError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (
@@ -110,7 +111,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "icon", href: "/medinav.ico", type: "image/x-icon" },
+      { rel: "icon", type: "image/png", href: "/medinav.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -135,6 +136,10 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    void initializeNavigationGraph();
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

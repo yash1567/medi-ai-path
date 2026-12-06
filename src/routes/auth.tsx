@@ -1,11 +1,21 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowRight, Lock, ShieldCheck, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, ArrowRight, Loader2, Lock, ShieldCheck, UserRound } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { GoogleGlyph } from "@/components/primitives";
 import { Button } from "@/components/ui/button";
+import { getPostAuthFeedback, signInAsGuest, signInWithGoogle } from "@/lib/firebase";
 import { useAppState } from "@/lib/app-state";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
+    const r = search["redirect"];
+    if (typeof r === "string" && r.startsWith("/")) {
+      return { redirect: r };
+    }
+    return {};
+  },
   head: () => ({
     meta: [
       { title: "Sign in — MediNav AI" },
@@ -21,21 +31,42 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthScreen() {
-  const { signIn } = useAppState();
+  const { user, authReady, signIn } = useAppState();
+  const { redirect } = Route.useSearch();
   const navigate = useNavigate();
   const [pending, setPending] = useState<"google" | "guest" | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
 
-  // Firebase Authentication placeholder — replace with signInWithPopup(auth, googleProvider).
-  function enter(kind: "google" | "guest") {
+  const redirectTarget = redirect || "/home";
+
+  // Returning Google users are forwarded automatically without re-registering
+  useEffect(() => {
+    if (authReady && user && !user.guest) {
+      navigate({ to: redirectTarget as "/home" | "/navigate" });
+    }
+  }, [authReady, user, navigate, redirectTarget]);
+
+  async function enter(kind: "google" | "guest") {
+    if (pending !== null) return;
+    setAuthError(null);
     setPending(kind);
-    window.setTimeout(() => {
-      signIn(
-        kind === "google"
-          ? { name: "Aarav Sharma", email: "aarav.sharma@gmail.com", guest: false }
-          : { name: "Guest Visitor", email: "guest@medinav.ai", guest: true },
-      );
-      navigate({ to: "/home" });
-    }, 850);
+    try {
+      const signedUser = kind === "google" ? await signInWithGoogle() : await signInAsGuest();
+      signIn(signedUser);
+      const feedback = getPostAuthFeedback(signedUser);
+      toast.success(feedback.title, feedback.description ? { description: feedback.description } : undefined);
+      navigate({ to: redirectTarget as "/home" | "/navigate" });
+    } catch (err: unknown) {
+      console.error("Auth error:", err);
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Authentication failed. Please check your Firebase configuration and try again.";
+      setAuthError(message);
+      toast.error(message);
+    } finally {
+      setPending(null);
+    }
   }
 
   return (
@@ -48,6 +79,16 @@ function AuthScreen() {
         </p>
 
         <div className="surface-card mt-8 space-y-3 p-5">
+          {authError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive-container/60 p-3 text-xs text-destructive"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <p className="leading-relaxed font-medium">{authError}</p>
+            </div>
+          )}
+
           <Button
             size="lg"
             variant="outline"
@@ -55,8 +96,12 @@ function AuthScreen() {
             onClick={() => enter("google")}
             disabled={pending !== null}
           >
-            <GoogleGlyph />
-            {pending === "google" ? "Signing in…" : "Continue with Google"}
+            {pending === "google" ? (
+              <Loader2 className="size-5 animate-spin text-primary" />
+            ) : (
+              <GoogleGlyph />
+            )}
+            {pending === "google" ? "Signing in with Google…" : "Continue with Google"}
             <ArrowRight className="ml-auto size-4 opacity-50" />
           </Button>
 
@@ -66,8 +111,12 @@ function AuthScreen() {
             onClick={() => enter("guest")}
             disabled={pending !== null}
           >
-            <UserRound className="size-5" />
-            {pending === "guest" ? "Preparing session…" : "Continue as guest"}
+            {pending === "guest" ? (
+              <Loader2 className="size-5 animate-spin" />
+            ) : (
+              <UserRound className="size-5" />
+            )}
+            {pending === "guest" ? "Preparing guest session…" : "Continue as guest"}
             <ArrowRight className="ml-auto size-4 opacity-70" />
           </Button>
 
@@ -89,16 +138,5 @@ function AuthScreen() {
         </ul>
       </div>
     </div>
-  );
-}
-
-function GoogleGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
-      <path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.6Z" />
-      <path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5Z" />
-      <path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4l3.8-3Z" />
-      <path fill="#EA4335" d="M12 5.4c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3c.9-2.7 3.4-4.4 6.4-4.4Z" />
-    </svg>
   );
 }

@@ -438,17 +438,7 @@ Do not generate a generic hospital website.
 
 Generate an award-winning healthcare startup product suitable for a national-level hackathon.
 
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://medi-ai-path.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/d3843beb-9454-4797-91fe-be93bceb491e).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+**Live app**: https://medi-ai-path.vercel.app
 
 ## Development
 

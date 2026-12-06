@@ -1,75 +1,335 @@
+import { useMemo } from "react";
+import { AlertTriangle, Info, MapPinOff } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { FloorId } from "@/lib/hospital-data";
+import { FLOOR_LAYOUT_STATUS, FLOOR_SVG_ROOMS, type FloorId } from "@/lib/hospital-data";
+import type { SpatialNode } from "@/lib/navigation/types";
+import {
+  DEFAULT_CURRENT_LOCATION,
+  isLocationVerified,
+  type CurrentLocation,
+  type NavigationRoute,
+} from "@/lib/app-state";
+import { buildSpatialRoute, resolveNode } from "@/lib/navigation/route-builder";
+import { hospitalGraph } from "@/lib/navigation/graph";
+import type { LiveIndoorPosition } from "@/lib/navigation/demo-walker";
 
-interface FloorMapProps {
+export interface FloorMapProps {
   floor: FloorId;
-  destination?: string;
-  className?: string;
+  destination?: string | undefined;
+  destinationFloor?: FloorId | undefined;
+  onSelectFloor?: ((floor: FloorId) => void) | undefined;
+  className?: string | undefined;
   /** Draws the animated A* route + live position puck. */
-  showRoute?: boolean;
-  wheelchair?: boolean;
+  showRoute?: boolean | undefined;
+  wheelchair?: boolean | undefined;
+  route?: NavigationRoute | null | undefined;
+  currentLocation?: CurrentLocation | undefined;
+  /** Active demo-step spatial node ID for simulated indoor movement puck. */
+  activeNodeId?: string | undefined;
+  /** Live interpolated indoor position (clearly tagged demo_simulation vs real_positioning). */
+  simulatedPosition?: LiveIndoorPosition | null | undefined;
+  /** Unavailable facility keys (e.g. ["lift-2"]) for accurate elevator status badge. */
+  unavailableFacilities?: string[] | undefined;
 }
 
-const ROOMS: Record<FloorId, { x: number; y: number; w: number; h: number; label: string }[]> = {
-  B1: [
-    { x: 18, y: 20, w: 90, h: 60, label: "MRI" },
-    { x: 120, y: 20, w: 74, h: 60, label: "CT" },
-    { x: 206, y: 20, w: 86, h: 60, label: "X-Ray" },
-    { x: 18, y: 132, w: 120, h: 66, label: "Parking B1" },
-    { x: 152, y: 132, w: 140, h: 66, label: "Blood Bank" },
-  ],
-  G: [
-    { x: 18, y: 20, w: 96, h: 62, label: "Emergency" },
-    { x: 126, y: 20, w: 78, h: 62, label: "Pharmacy" },
-    { x: 216, y: 20, w: 76, h: 62, label: "Billing" },
-    { x: 18, y: 132, w: 110, h: 66, label: "Reception" },
-    { x: 142, y: 132, w: 150, h: 66, label: "Laboratory" },
-  ],
-  "1": [
-    { x: 18, y: 20, w: 104, h: 62, label: "Cardiology" },
-    { x: 134, y: 20, w: 70, h: 62, label: "Derma" },
-    { x: 216, y: 20, w: 76, h: 62, label: "Cafeteria" },
-    { x: 18, y: 132, w: 130, h: 66, label: "OPD Waiting" },
-    { x: 162, y: 132, w: 130, h: 66, label: "Consult 1–8" },
-  ],
-  "2": [
-    { x: 18, y: 20, w: 96, h: 62, label: "Neurology" },
-    { x: 126, y: 20, w: 82, h: 62, label: "Ortho" },
-    { x: 220, y: 20, w: 72, h: 62, label: "Dialysis" },
-    { x: 18, y: 132, w: 140, h: 66, label: "Operation Theatres" },
-    { x: 172, y: 132, w: 120, h: 66, label: "Wards 201–216" },
-  ],
-  "3": [
-    { x: 18, y: 20, w: 108, h: 62, label: "Maternity" },
-    { x: 138, y: 20, w: 82, h: 62, label: "Paediatrics" },
-    { x: 232, y: 20, w: 60, h: 62, label: "NICU" },
-    { x: 18, y: 132, w: 128, h: 66, label: "Labour Rooms" },
-    { x: 160, y: 132, w: 132, h: 66, label: "Family Lounge" },
-  ],
+/** Fallback origins on each floor (Lift 2 shaft on upper/basement levels, Atrium on Ground). */
+const ORIGIN: Record<FloorId, { x: number; y: number }> = {
+  B1: { x: 155, y: 100 },
+  G: { x: 60, y: 190 },
+  "1": { x: 155, y: 100 },
+  "2": { x: 155, y: 100 },
+  "3": { x: 155, y: 100 },
 };
 
-export function FloorMap({ floor, destination, className, showRoute = true, wheelchair }: FloorMapProps) {
-  const rooms = ROOMS[floor];
+export function FloorMap({
+  floor,
+  destination,
+  destinationFloor,
+  onSelectFloor,
+  className,
+  showRoute = true,
+  wheelchair,
+  route,
+  currentLocation,
+  activeNodeId,
+  simulatedPosition,
+  unavailableFacilities,
+}: FloorMapProps) {
+  const rooms = FLOOR_SVG_ROOMS[floor] ?? [];
+  const nodesOnFloor = hospitalGraph.getNodesByFloor(floor);
+  const floorLayoutInfo = FLOOR_LAYOUT_STATUS[floor];
+  const isDemoFloorLayout =
+    floorLayoutInfo?.status === "demonstration" || nodesOnFloor.some((n) => n.isDemoLayout);
+  const isFloorMapConfigured = nodesOnFloor.length > 0 && rooms.length > 0;
+  const hasVerifiedOrigin = currentLocation ? isLocationVerified(currentLocation) : true;
+
+  // 1. Determine effective route: prefer prop route, compute with verified spatial graph if omitted
+  const effectiveRoute = useMemo(() => {
+    if (!hasVerifiedOrigin) {
+      return null;
+    }
+    if (route !== undefined) {
+      return route;
+    }
+    if (!destination || showRoute === false) {
+      return null;
+    }
+    const startLoc = currentLocation ?? DEFAULT_CURRENT_LOCATION;
+    return buildSpatialRoute(
+      {
+        location: startLoc.location,
+        anchorId: startLoc.anchorId,
+        floorId: startLoc.floorId,
+      },
+      {
+        name: destination,
+      },
+      {
+        accessibleOnly: Boolean(wheelchair),
+        unavailableFacilities,
+      },
+    );
+  }, [hasVerifiedOrigin, route, destination, showRoute, currentLocation, wheelchair, unavailableFacilities]);
+
+  const pathNodes = effectiveRoute?.pathNodes ?? [];
+  const floorsTraversed = effectiveRoute?.floorsTraversed ?? [];
+  const hasRouteAcrossBuilding = Boolean(effectiveRoute && pathNodes.length > 0);
+
+  // 2. Extract contiguous segments of nodes strictly on the currently selected floor
+  const floorSegments = useMemo(() => {
+    if (!showRoute || !pathNodes.length || !isFloorMapConfigured) return [];
+
+    const segments: SpatialNode[][] = [];
+    let currentSegment: SpatialNode[] = [];
+
+    for (const node of pathNodes) {
+      if (node.floorId === floor) {
+        currentSegment.push(node);
+      } else {
+        if (currentSegment.length > 0) {
+          segments.push(currentSegment);
+          currentSegment = [];
+        }
+      }
+    }
+    if (currentSegment.length > 0) {
+      segments.push(currentSegment);
+    }
+    return segments;
+  }, [pathNodes, floor, showRoute, isFloorMapConfigured]);
+
+  // 3. Active puck position (prefers live simulated/real indoor position, falls back to activeNodeId or verified currentLocation)
+  const activeDemoNode = activeNodeId ? hospitalGraph.getNode(activeNodeId) : undefined;
+  const userFloor = simulatedPosition
+    ? simulatedPosition.floorId
+    : activeDemoNode
+      ? activeDemoNode.floorId
+      : (currentLocation?.floorId ?? DEFAULT_CURRENT_LOCATION.floorId);
+  const isUserOnThisFloor =
+    isFloorMapConfigured &&
+    (Boolean(simulatedPosition) || Boolean(activeDemoNode) || hasVerifiedOrigin) &&
+    userFloor === floor;
+
+  const userPosition = useMemo(() => {
+    if (!isUserOnThisFloor) {
+      return null;
+    }
+    if (simulatedPosition && simulatedPosition.floorId === floor) {
+      return { x: simulatedPosition.x, y: simulatedPosition.y };
+    }
+    if (activeDemoNode && activeDemoNode.floorId === floor) {
+      return { x: activeDemoNode.x, y: activeDemoNode.y };
+    }
+    const startNode = pathNodes[0];
+    if (startNode && startNode.floorId === floor) {
+      return { x: startNode.x, y: startNode.y };
+    }
+    const resolved = resolveNode(
+      {
+        anchorId: currentLocation?.anchorId ?? DEFAULT_CURRENT_LOCATION.anchorId,
+        location: currentLocation?.location ?? DEFAULT_CURRENT_LOCATION.location,
+        floorId: floor,
+      },
+      hospitalGraph,
+    );
+    if (resolved) {
+      return { x: resolved.x, y: resolved.y };
+    }
+    return ORIGIN[floor] ?? { x: 155, y: 100 };
+  }, [simulatedPosition, activeDemoNode, pathNodes, floor, isUserOnThisFloor, currentLocation]);
+
+  // 4. Target destination node on this floor
+  const targetNode = pathNodes.length > 0 ? pathNodes[pathNodes.length - 1] : undefined;
+  const authoritativeDestFloor = targetNode?.floorId ?? destinationFloor;
+  const isTargetOnThisFloor = Boolean(isFloorMapConfigured && targetNode?.floorId === floor);
+  const isViewingDifferentFloorFromDest = Boolean(
+    destination && authoritativeDestFloor && authoritativeDestFloor !== floor,
+  );
+
+  // 5. Floor transition nodes (Elevator / Stairwell inter-floor transfers)
+  const transitions = useMemo(() => {
+    if (!pathNodes.length || !isFloorMapConfigured) return [];
+    const list: Array<{
+      node: SpatialNode;
+      type: "exit" | "entry";
+      otherFloor: FloorId;
+      transport: "lift" | "stairs";
+    }> = [];
+
+    for (let i = 0; i < pathNodes.length; i++) {
+      const node = pathNodes[i];
+      if (!node) continue;
+
+      if (node.floorId === floor) {
+        if (i > 0) {
+          const prev = pathNodes[i - 1];
+          if (prev && prev.floorId !== floor) {
+            list.push({
+              node,
+              type: "entry",
+              otherFloor: prev.floorId,
+              transport: node.type === "elevator" || prev.type === "elevator" ? "lift" : "stairs",
+            });
+          }
+        }
+        if (i < pathNodes.length - 1) {
+          const next = pathNodes[i + 1];
+          if (next && next.floorId !== floor) {
+            list.push({
+              node,
+              type: "exit",
+              otherFloor: next.floorId,
+              transport: node.type === "elevator" || next.type === "elevator" ? "lift" : "stairs",
+            });
+          }
+        }
+      }
+    }
+    return list;
+  }, [pathNodes, floor, isFloorMapConfigured]);
+
+  const elevatorNodes = nodesOnFloor.filter((n) => n.type === "elevator");
+  const anchorNodes = nodesOnFloor.filter((n) => n.type === "anchor");
 
   return (
-    <div className={cn("relative overflow-hidden rounded-3xl border border-border bg-surface-variant", className)}>
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-3xl border border-border bg-surface-variant select-none",
+        className,
+      )}
+    >
       <div className="grid-blueprint absolute inset-0 opacity-60" aria-hidden="true" />
+
+      {/* ── Empty State 0: Floor map not configured (e.g. unmapped Levels 2 and 3) ── */}
+      {!isFloorMapConfigured && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-surface/85 p-5 text-center backdrop-blur-xs">
+          <span className="grid size-11 place-items-center rounded-2xl border border-border bg-muted text-muted-foreground">
+            <MapPinOff className="size-5" />
+          </span>
+          <p className="mt-2.5 font-display text-sm font-bold text-foreground">
+            Floor map not configured
+          </p>
+          <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-muted-foreground">
+            Level {floor} has no navigation graph nodes or indoor route paths configured yet.
+            {rooms.length > 0
+              ? ` Directory rooms on Level ${floor}: ${rooms.map((r) => r.label).join(", ")}.`
+              : ""}
+          </p>
+          {isViewingDifferentFloorFromDest && authoritativeDestFloor && (
+            <div className="mt-3 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-[11px] text-foreground">
+              <p className="font-semibold">
+                Active destination ({destination}) is on Level {authoritativeDestFloor}.
+              </p>
+              {onSelectFloor && (
+                <button
+                  type="button"
+                  onClick={() => onSelectFloor(authoritativeDestFloor)}
+                  className="mt-1.5 inline-flex items-center rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground shadow-sm hover:opacity-95"
+                >
+                  Show Level {authoritativeDestFloor} Map
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Empty State 1: Destination unmapped or unreachable ── */}
+      {isFloorMapConfigured && hasVerifiedOrigin && destination && showRoute && !effectiveRoute && (
+        <div className="absolute inset-x-3 top-3 z-10 flex items-center gap-2.5 rounded-2xl border border-destructive/30 bg-surface/95 p-3 text-destructive shadow-sm backdrop-blur-sm animate-fade-in">
+          <AlertTriangle className="size-4 shrink-0 text-destructive" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold leading-tight">No Available Route</p>
+            <p className="text-[11px] text-muted-foreground truncate">
+              No active graph path to &ldquo;{destination}&rdquo; from this origin right now.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Empty State 2: Active route exists, but user is previewing a different floor ── */}
+      {isFloorMapConfigured && hasRouteAcrossBuilding && floorSegments.length === 0 && (
+        <div className="absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2.5 rounded-2xl border border-border/80 bg-surface/95 p-2.5 text-xs shadow-sm backdrop-blur-sm animate-fade-in">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <Info className="size-4 shrink-0 text-primary" />
+            <span className="text-[11px] text-muted-foreground truncate">
+              Viewing <strong>Level {floor}</strong> · Route uses:{" "}
+              <span className="font-semibold text-foreground">
+                {floorsTraversed.map((f) => `Level ${f}`).join(" → ")}
+              </span>
+            </span>
+          </div>
+          {onSelectFloor && authoritativeDestFloor && authoritativeDestFloor !== floor && (
+            <button
+              type="button"
+              onClick={() => onSelectFloor(authoritativeDestFloor)}
+              className="shrink-0 rounded-lg bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/20"
+            >
+              Go to Level {authoritativeDestFloor}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ── SVG Floor Plan Canvas (ViewBox: 0 0 310 220) ── */}
       <svg
         viewBox="0 0 310 220"
-        className="relative h-full w-full"
+        className={cn("relative h-full w-full", !isFloorMapConfigured && "opacity-25")}
         role="img"
         aria-label={`Floor plan of level ${floor}${destination ? `, route to ${destination}` : ""}`}
       >
-        {/* corridor */}
-        <rect x="12" y="92" width="286" height="32" rx="12" className="fill-surface" />
-        <rect x="150" y="14" width="26" height="192" rx="12" className="fill-surface" />
+        {/* Main Corridors (only drawn cleanly when floor is mapped) */}
+        {isFloorMapConfigured && (
+          <>
+            <rect x="12" y="92" width="286" height="32" rx="12" className="fill-surface" />
+            <rect x="150" y="14" width="26" height="192" rx="12" className="fill-surface" />
+          </>
+        )}
 
+        {/* Floor-specific Room Polygons (never shows rooms from another floor) */}
         {rooms.map((r) => {
-          const isTarget = destination
-            ? destination.toLowerCase().includes(r.label.toLowerCase().split(" ")[0]!.toLowerCase())
-            : false;
+          let isTarget = false;
+          if (isFloorMapConfigured && destination && targetNode && targetNode.floorId === floor) {
+            if (r.spatialNodeId) {
+              isTarget = r.spatialNodeId === targetNode.id;
+            } else {
+              const roomFirstWord = r.label.toLowerCase().split(" ")[0] ?? "";
+              const targetFirstWord = targetNode.label.toLowerCase().split(" ")[0] ?? "";
+              const isInsideRoom =
+                targetNode.x >= r.x - 10 &&
+                targetNode.x <= r.x + r.w + 10 &&
+                targetNode.y >= r.y - 10 &&
+                targetNode.y <= r.y + r.h + 10;
+              const isLabelMatch = Boolean(
+                (roomFirstWord && targetNode.label.toLowerCase().includes(roomFirstWord)) ||
+                  (targetFirstWord && r.label.toLowerCase().includes(targetFirstWord)),
+              );
+              isTarget = isInsideRoom || isLabelMatch;
+            }
+          }
+
           return (
-            <g key={r.label}>
+            <g key={`${floor}-${r.roomId}`}>
               <rect
                 x={r.x}
                 y={r.y}
@@ -77,67 +337,271 @@ export function FloorMap({ floor, destination, className, showRoute = true, whee
                 height={r.h}
                 rx="12"
                 className={cn(
-                  "stroke-[1.5]",
+                  "stroke-[1.5] transition-colors",
                   isTarget ? "fill-primary-container stroke-primary" : "fill-card stroke-border",
                 )}
               />
               <text
                 x={r.x + r.w / 2}
-                y={r.y + r.h / 2 + 4}
+                y={r.y + r.h / 2 + 2}
                 textAnchor="middle"
                 className={cn(
-                  "text-[9px] font-medium",
-                  isTarget ? "fill-primary-container-foreground" : "fill-muted-foreground",
+                  "text-[9px] font-medium select-none pointer-events-none",
+                  isTarget ? "fill-primary-container-foreground font-bold" : "fill-muted-foreground",
                 )}
               >
                 {r.label}
+              </text>
+              <text
+                x={r.x + r.w / 2}
+                y={r.y + r.h / 2 + 13}
+                textAnchor="middle"
+                className="fill-muted-foreground/60 text-[6.5px] font-mono select-none pointer-events-none"
+              >
+                {r.roomId}
               </text>
             </g>
           );
         })}
 
-        {showRoute && (
-          <>
-            <path
-              d="M62 190 L62 150 L163 150 L163 108 L250 108 L250 74"
-              className="stroke-primary/25"
-              strokeWidth="9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
+        {/* ── Floor Graph Infrastructure Markers (Elevators & QR Anchors) ── */}
+        {isFloorMapConfigured &&
+          elevatorNodes.map((el) => {
+            const isUnavailable = Boolean(
+              el.facilityId && unavailableFacilities?.includes(el.facilityId),
+            );
+            return (
+              <g key={el.id} className="select-none pointer-events-none">
+                <rect
+                  x={el.x - (isUnavailable ? 24 : 16)}
+                  y={el.y - 7}
+                  width={isUnavailable ? 48 : 32}
+                  height="14"
+                  rx="5"
+                  className={
+                    isUnavailable
+                      ? "fill-amber-100 stroke-amber-400"
+                      : "fill-slate-100 stroke-slate-300"
+                  }
+                  strokeWidth="1"
+                />
+                <text
+                  x={el.x}
+                  y={el.y + 2.5}
+                  textAnchor="middle"
+                  className={
+                    isUnavailable
+                      ? "fill-amber-800 text-[6.5px] font-bold"
+                      : "fill-slate-600 text-[7px] font-bold"
+                  }
+                >
+                  {isUnavailable ? "Lift 2 Out" : "Lift 2"}
+                </text>
+              </g>
+            );
+          })}
+
+        {isFloorMapConfigured &&
+          anchorNodes.map((anc) => (
+            <g key={anc.id} className="select-none pointer-events-none">
+              <circle cx={anc.x} cy={anc.y} r="3" className="fill-cyan-500/40 stroke-cyan-600" strokeWidth="1" />
+            </g>
+          ))}
+
+        {/* ── A* Calculated Path Segments on this Floor ── */}
+        {floorSegments.map((segment, sIdx) => {
+          if (segment.length === 1) {
+            const single = segment[0]!;
+            return (
+              <circle
+                key={`route-single-${sIdx}`}
+                cx={single.x}
+                cy={single.y}
+                r="4"
+                className="fill-primary stroke-surface"
+                strokeWidth="1.5"
+              />
+            );
+          }
+          const pathD = segment.map((n, idx) => `${idx === 0 ? "M" : "L"} ${n.x} ${n.y}`).join(" ");
+
+          return (
+            <g key={`route-segment-${sIdx}`}>
+              <path
+                d={pathD}
+                className="stroke-primary/25"
+                strokeWidth="9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              <path
+                d={pathD}
+                className="animate-route-dash stroke-primary"
+                strokeWidth="3.5"
+                strokeDasharray="10 10"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              {segment.slice(1, -1).map((n) => (
+                <circle
+                  key={n.id}
+                  cx={n.x}
+                  cy={n.y}
+                  r="2.5"
+                  className="fill-primary stroke-surface"
+                  strokeWidth="1"
+                />
+              ))}
+            </g>
+          );
+        })}
+
+        {/* ── Floor Transition Indicators (Elevator / Stairwell transfers) ── */}
+        {transitions.map((t, idx) => (
+          <g key={`transition-${idx}`} className="transition-marker">
+            <circle
+              cx={t.node.x}
+              cy={t.node.y}
+              r="10"
+              className="fill-amber-400/20 stroke-amber-500 animate-pulse"
+              strokeWidth="1.5"
             />
-            <path
-              d="M62 190 L62 150 L163 150 L163 108 L250 108 L250 74"
-              className="animate-route-dash stroke-primary"
-              strokeWidth="3.5"
-              strokeDasharray="10 10"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
+            <circle
+              cx={t.node.x}
+              cy={t.node.y}
+              r="5.5"
+              className="fill-amber-500 stroke-surface"
+              strokeWidth="2"
             />
-            {/* live position */}
-            <circle cx="62" cy="190" r="9" className="animate-pulse-ring fill-secondary/50" />
-            <circle cx="62" cy="190" r="6" className="fill-secondary stroke-surface" strokeWidth="2.5" />
-            {/* destination marker */}
-            <circle cx="250" cy="74" r="7.5" className="fill-accent stroke-surface" strokeWidth="2.5" />
-          </>
+            <g
+              transform={`translate(${t.node.x}, ${t.node.y + (t.node.y < 35 ? 18 : -14)})`}
+              className="select-none pointer-events-none"
+            >
+              <rect
+                x="-38"
+                y="-8"
+                width="76"
+                height="16"
+                rx="8"
+                className="fill-surface stroke-amber-400/80 shadow-sm"
+                strokeWidth="1"
+              />
+              <text x="0" y="3" textAnchor="middle" className="fill-foreground text-[8px] font-bold">
+                {t.type === "exit"
+                  ? `${t.transport === "lift" ? "Lift" : "Stairs"} → L${t.otherFloor}`
+                  : `From L${t.otherFloor}`}
+              </text>
+            </g>
+          </g>
+        ))}
+
+        {/* ── Destination Marker (Only rendered when target node is on this floor) ── */}
+        {isTargetOnThisFloor && targetNode && (
+          <g aria-label={`Destination: ${targetNode.label}`}>
+            <circle cx={targetNode.x} cy={targetNode.y} r="12" className="fill-accent/25 animate-ping" />
+            <circle
+              cx={targetNode.x}
+              cy={targetNode.y}
+              r="7.5"
+              className="fill-accent stroke-surface"
+              strokeWidth="2.5"
+            />
+            <circle cx={targetNode.x} cy={targetNode.y} r="2.5" className="fill-surface" />
+            <g
+              transform={`translate(${targetNode.x}, ${targetNode.y + (targetNode.y < 35 ? 18 : -14)})`}
+              className="select-none pointer-events-none"
+            >
+              <rect
+                x="-34"
+                y="-8"
+                width="68"
+                height="16"
+                rx="8"
+                className="fill-accent text-accent-foreground shadow-sm"
+              />
+              <text x="0" y="3" textAnchor="middle" className="fill-white text-[8px] font-bold tracking-tight">
+                Destination
+              </text>
+            </g>
+          </g>
+        )}
+
+        {/* ── Live User Position Puck (Only rendered when user/demo step is on this floor) ── */}
+        {isUserOnThisFloor && userPosition && (
+          <g aria-label="Current position">
+            <circle cx={userPosition.x} cy={userPosition.y} r="9" className="animate-pulse-ring fill-secondary/50" />
+            <circle
+              cx={userPosition.x}
+              cy={userPosition.y}
+              r="6"
+              className="fill-secondary stroke-surface"
+              strokeWidth="2.5"
+            />
+            <circle cx={userPosition.x} cy={userPosition.y} r="2" className="fill-surface" />
+          </g>
         )}
       </svg>
 
-      <div className="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[10px] font-medium">
-        <span className="rounded-full bg-surface/90 px-2.5 py-1 text-muted-foreground shadow-elevation-1">
-          You are here
-        </span>
-        {destination && (
-          <span className="rounded-full bg-accent-container px-2.5 py-1 text-accent-container-foreground shadow-elevation-1">
-            {destination}
-          </span>
-        )}
-        {wheelchair && (
-          <span className="rounded-full bg-secondary-container px-2.5 py-1 text-secondary-container-foreground shadow-elevation-1">
-            Step-free route
-          </span>
-        )}
+      {/* ── Bottom Metadata Chips ── */}
+      <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-medium pointer-events-auto">
+          {!isFloorMapConfigured ? (
+            <span className="rounded-full bg-surface/95 px-2.5 py-1 text-muted-foreground shadow-elevation-1 backdrop-blur-sm">
+              Map not mapped ({rooms.length} directory rooms)
+            </span>
+          ) : !hasVerifiedOrigin && !activeDemoNode ? (
+            <span className="rounded-full bg-amber-50/95 px-2.5 py-1 text-amber-800 border border-amber-200 shadow-elevation-1 backdrop-blur-sm">
+              Origin not selected
+            </span>
+          ) : isUserOnThisFloor ? (
+            <span className="rounded-full bg-surface/90 px-2.5 py-1 text-muted-foreground shadow-elevation-1 flex items-center gap-1.5 backdrop-blur-sm">
+              <span className="size-1.5 rounded-full bg-secondary animate-pulse" />
+              {simulatedPosition
+                ? simulatedPosition.source === "demo_simulation"
+                  ? `Demo Walking: ${simulatedPosition.label}`
+                  : `Live Position: ${simulatedPosition.label}`
+                : activeDemoNode
+                  ? `Demo step: ${activeDemoNode.label}`
+                  : "You are here"}
+            </span>
+          ) : (
+            <span className="rounded-full bg-surface/90 px-2.5 py-1 text-muted-foreground shadow-elevation-1 backdrop-blur-sm">
+              Your position: Level {userFloor}
+            </span>
+          )}
+
+          {destination && (
+            <span className="rounded-full bg-accent-container px-2.5 py-1 text-accent-container-foreground shadow-elevation-1 font-semibold truncate max-w-[180px] backdrop-blur-sm">
+              {isViewingDifferentFloorFromDest && authoritativeDestFloor
+                ? `${destination} (Level ${authoritativeDestFloor})`
+                : destination}
+            </span>
+          )}
+
+          {wheelchair && (
+            <span className="rounded-full bg-secondary-container px-2.5 py-1 text-secondary-container-foreground shadow-elevation-1 backdrop-blur-sm">
+              Step-free route
+            </span>
+          )}
+
+          {floorSegments.length > 0 && (
+            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-primary font-semibold shadow-elevation-1 backdrop-blur-sm">
+              A* Calculated Path
+            </span>
+          )}
+
+          {isFloorMapConfigured && isDemoFloorLayout && (
+            <span className="rounded-full bg-amber-50/95 border border-amber-200 px-2.5 py-1 text-amber-800 font-semibold shadow-elevation-1 backdrop-blur-sm">
+              Demo Layout (Partial)
+            </span>
+          )}
+        </div>
+
+        <div className="text-[10px] font-bold text-muted-foreground/80 bg-surface/90 px-2 py-0.5 rounded-lg shadow-elevation-1 backdrop-blur-sm">
+          {isViewingDifferentFloorFromDest ? `Viewing: Level ${floor}` : `Level ${floor}`}
+        </div>
       </div>
     </div>
   );

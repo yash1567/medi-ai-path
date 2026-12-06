@@ -1,0 +1,4 @@
+qr_anchor_id,associated_node_id,floor,floor_label,physical_location,map_coordinates_x,map_coordinates_y,reported_precision,is_default_start_position,uri_payload_format,notes
+G-ATR-014,node_anchor_g_atrium,G,Ground Floor,Main Atrium Entrance Pillar / Wall Sticker,60,190,±0.4m Precision Fixed,True,https://medinav.ai?anchor=G-ATR-014,Verified default starting point for patient navigation simulation
+1-COR-108,node_anchor_l1_east,1,Level 1,Level 1 East Wing Corridor Wall Anchor,175,100,±0.4m Precision Fixed,False,https://medinav.ai?anchor=1-COR-108,Verified Level 1 localization waypoint
+B1-IMG-001,node_anchor_b1_imaging,B1,Basement 1,Basement 1 Imaging Block Entrance Anchor,150,75,±0.4m Precision Fixed,False,https://medinav.ai?anchor=B1-IMG-001,Verified Basement 1 localization waypoint

@@ -10,9 +10,9 @@
   "categories": ["health", "medical", "navigation"],
   "icons": [
     {
-      "src": "/medinav.ico",
+      "src": "/medinav.png",
       "sizes": "256x256",
-      "type": "image/x-icon"
+      "type": "image/png"
     }
   ]
 }

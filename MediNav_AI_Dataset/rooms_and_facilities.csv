@@ -1,0 +1,28 @@
+room_id,room_name,department,floor,room_type,location_info,availability_status,is_accessible,spatial_node_id
+B1-MRI-01,MRI Centre,Radiology & MRI,B1,imaging_suite,"Imaging Block (x: 18..108, y: 20..80)",Operational (Open 8:00 AM – 8:00 PM),True,node_b1_mri
+B1-XR-04,X-Ray Department,Radiology & MRI,B1,imaging_suite,"Imaging Block (x: 206..292, y: 20..80)",Operational (Open 24 hours),True,node_b1_xray
+B1-CT-01,CT Scan Centre,Radiology & MRI,B1,imaging_suite,"Imaging Block (x: 120..194, y: 20..80)",Operational (Open 24 hours),True,
+B1-BB-01,Blood Bank,Hospital Services,B1,service_facility,"South Block (x: 152..292, y: 132..198)",Operational (Open 24 hours),True,
+B1-PKG-01,Parking & Valet B1,Hospital Services,B1,public_facility,"Basement West (x: 18..138, y: 132..198)",Operational (420 EV & standard bays),True,
+G-N-002,Emergency / Casualty,Emergency / Casualty,G,emergency_trauma_suite,"North Entrance (x: 18..114, y: 20..82)",24×7 Immediate Triage — Walk-in,True,node_g_emergency
+G-PHARM-01,24×7 Pharmacy Dispensary,Pharmacy,G,pharmacy_dispensary,"Main Atrium (x: 126..204, y: 20..82)","Operational (Open 24 hours, 6 min queue)",True,node_g_pharmacy
+G-BILL-01,Billing & TPA Desk,Billing & Insurance,G,administrative_desk,"Main Atrium (x: 216..292, y: 20..82)",Operational (8:00 AM – 8:00 PM),True,node_g_billing
+G-RCP-01,Main Reception & Help Desk,Administration,G,reception_desk,"Main Entrance Lobby (x: 18..128, y: 132..198)",Operational (Open 24 hours),True,node_g_reception
+G-LAB-01,Diagnostic Laboratory,Diagnostic Laboratory,G,clinical_laboratory,"South Corridor (x: 142..292, y: 132..198)",Operational (6:00 AM – 10:00 PM),True,node_g_lab
+G-ATR-01,Ground Floor Main Atrium,Common Areas,G,central_atrium,Central Hall Ground Floor,Operational (Open 24 hours),True,node_g_atrium
+1-E-114,Cardiology Clinic & ECG,Cardiology,1,consultation_room,"East Wing (x: 18..122, y: 20..82)",OPD Open — Next slot 10:40 AM,True,node_l1_cardiology
+1-W-102,Dermatology Clinic,Dermatology,1,consultation_room,"West Wing (x: 134..204, y: 20..82)",Closed (OPD Hours 9 AM – 1 PM),True,
+1-CAF-01,Cafeteria & Nutrition,Hospital Services,1,dining_facility,"East Wing (x: 216..292, y: 20..82)",Operational (7:00 AM – 9:00 PM),True,
+1-OPD-WAIT,OPD Waiting Lounge,Common Areas,1,waiting_lounge,"Outpatient Concourse (x: 18..148, y: 132..198)",Operational (Open 8:00 AM – 8:00 PM),True,
+1-CNS-108,Consultant Suites 1–8,Outpatient Services,1,consultation_block,"East Corridor (x: 162..292, y: 132..198)",Operational (8:00 AM – 6:00 PM),True,
+1-PRY-01,Prayer & Quiet Room,Hospital Services,1,public_facility,Near Atrium East Level 1,Operational (Open 24 hours),True,
+2-E-208,Neurology & Stroke Suite,Neurology,2,consultation_room,"East Wing (x: 18..114, y: 20..82)",OPD Open — Next slot 2:30 PM,True,
+2-W-221,Orthopaedics Clinic,Orthopaedics,2,consultation_room,"West Wing (x: 126..208, y: 20..82)",OPD Open — Next slot 12:05 PM,True,
+2-N-240,Nephrology & Dialysis,Nephrology & Dialysis,2,treatment_suite,"North Wing (x: 220..292, y: 20..82)",OPD Open — Next slot 1:10 PM,True,
+2-OT-MAIN,Operation Theatres Complex,Surgical Services,2,surgical_theatre,"Surgical Wing (x: 18..158, y: 132..198)",24×7 Sterile Restricted Access,True,
+2-WRD-201,Inpatient Wards 201–216,Inpatient Services,2,patient_ward,"Inpatient Wing (x: 172..292, y: 132..198)",Visiting Hours 4:00 PM – 7:00 PM,True,
+3-S-312,Maternity & OB-GYN,Maternity & OB-GYN,3,consultation_room,"Sunrise Block (x: 18..126, y: 20..82)",OPD Open — Next slot 4:00 PM,True,
+3-S-306,Paediatrics Consultation,Paediatrics,3,consultation_room,"Sunrise Block (x: 138..220, y: 20..82)",OPD Open — Next slot 10:20 AM,True,
+3-NICU-01,Neonatal Intensive Care Unit,Paediatrics,3,intensive_care_unit,"Sunrise Block (x: 232..292, y: 20..82)",24×7 Intensive Neonatal Care,True,
+3-LBR-01,Labour & Delivery Suites,Maternity & OB-GYN,3,delivery_suite,"Maternity Wing (x: 18..146, y: 132..198)",24×7 Obstetric Emergency,True,
+3-LNG-01,Family Waiting Lounge,Common Areas,3,waiting_lounge,"East Block (x: 160..292, y: 132..198)",Operational (Open 24 hours),True,

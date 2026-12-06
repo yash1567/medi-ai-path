@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { Bell, CheckCheck, CircleAlert, Info, TriangleAlert } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { NOTIFICATIONS } from "@/lib/hospital-data";
+import { NOTIFICATIONS, type AppNotification } from "@/lib/hospital-data";
+import { useAppState } from "@/lib/app-state";
 
 export const Route = createFileRoute("/notifications")({
   head: () => ({
@@ -9,10 +11,10 @@ export const Route = createFileRoute("/notifications")({
       { title: "Notifications — MediNav AI" },
       {
         name: "description",
-        content: "Token alerts, lift outages, lab reports and hospital advisories delivered in real time.",
+        content: "Token alerts, lift outages, lab reports and hospital advisories.",
       },
       { property: "og:title", content: "Notifications — MediNav AI" },
-      { property: "og:description", content: "Real-time hospital alerts powered by Firebase Cloud Messaging." },
+      { property: "og:description", content: "Hospital facility alerts and wayfinding advisories." },
     ],
   }),
   component: NotificationsScreen,
@@ -26,10 +28,28 @@ const KIND = {
 } as const;
 
 function NotificationsScreen() {
+  const { facilityStatus } = useAppState();
+
+  const items = useMemo<AppNotification[]>(() => {
+    const lift2 = facilityStatus.find((f) => f.facilityKey === "lift-2" || f.title === "Lift 2");
+    const liveAlerts: AppNotification[] = [];
+    if (lift2 && lift2.status !== "operational") {
+      liveAlerts.push({
+        id: "live-lift2",
+        title: `Lift 2 currently ${lift2.status}`,
+        body: "Cross-floor routes using Lift 2 are disabled until Lift 2 returns to operational status.",
+        time: "Live status",
+        kind: "warning",
+        unread: true,
+      });
+    }
+    return [...liveAlerts, ...NOTIFICATIONS];
+  }, [facilityStatus]);
+
   return (
-    <AppShell title="Notifications" subtitle={`${NOTIFICATIONS.filter((n) => n.unread).length} unread`}>
+    <AppShell title="Notifications" subtitle={`${items.filter((n) => n.unread).length} unread`}>
       <ul className="space-y-3">
-        {NOTIFICATIONS.map((n) => {
+        {items.map((n) => {
           const { icon: Icon, cls } = KIND[n.kind];
           return (
             <li key={n.id} className={`surface-card animate-rise p-4 ${n.unread ? "border-primary/40" : ""}`}>
@@ -51,7 +71,7 @@ function NotificationsScreen() {
         })}
       </ul>
       <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-        <Bell className="size-3.5" /> Delivered via Firebase Cloud Messaging
+        <Bell className="size-3.5" /> Hospital Facility &amp; Navigation Advisories
       </p>
     </AppShell>
   );

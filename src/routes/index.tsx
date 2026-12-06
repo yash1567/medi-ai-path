@@ -71,7 +71,7 @@ function Splash() {
             </span>
             <div className="min-w-0">
               <BrandWordmark />
-              <p className="text-xs text-muted-foreground">Apollo Metro Institute of Medical Sciences</p>
+              <p className="text-xs text-muted-foreground">Demo as:-Apollo Metro Institute of Medical Sciences</p>
             </div>
           </div>
 

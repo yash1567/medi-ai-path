@@ -38,10 +38,10 @@ export const Route = createFileRoute("/profile")({
 });
 
 export function ProfileScreen() {
-  const { user, signOut, a11y, setA11y } = useAppState();
+  const { user, signOut, a11y, setA11y, appointment, setDestination, currentLocation, hasVerifiedLocation } = useAppState();
 
   return (
-    <AppShell title="Healthcare Profile" subtitle={user?.guest ? "Guest Patient Session" : "Verified Patient Account"}>
+    <AppShell title="Healthcare Profile" subtitle={user ? (user.guest ? "Guest Session" : "Google Signed-In Session") : "Visitor Session"}>
       {/* Patient Identity Header Card */}
       <section className="surface-card overflow-hidden p-6 shadow-elevation-2">
         <div className="flex flex-col sm:flex-row items-center gap-5">
@@ -50,50 +50,82 @@ export function ProfileScreen() {
           </span>
           <div className="min-w-0 flex-1 text-center sm:text-left">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <h2 className="truncate font-display text-xl font-bold text-foreground">{user?.name ?? "Guest Patient"}</h2>
+              <h2 className="truncate font-display text-xl font-bold text-foreground">{user?.name ?? "Visitor (Not Signed In)"}</h2>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-600 border border-emerald-500/20">
-                <CheckCircle2 className="size-3.5" /> HIPAA Verified
+                <CheckCircle2 className="size-3.5" /> {user && !user.guest ? "Google Authenticated" : "Guest Access"}
               </span>
             </div>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{user?.email ?? "guest.patient@medinav.ai"} · UHID #MN-94021</p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{user?.email ?? "No email linked"}</p>
 
             <div className="mt-3 flex flex-wrap justify-center sm:justify-start gap-2">
               <span className="rounded-full bg-primary-container px-3 py-1 text-[11px] font-semibold text-primary-container-foreground">
-                Blood Group O+
-              </span>
-              <span className="rounded-full bg-secondary-container px-3 py-1 text-[11px] font-semibold text-secondary-container-foreground">
-                Primary Physician: Dr. Ananya Raghavan
+                {hasVerifiedLocation ? `Origin: ${currentLocation.location} (${currentLocation.anchorId})` : "Indoor Location: Not Set"}
               </span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Upcoming Appointments Summary */}
+      {/* Upcoming Appointments Summary (Matches Home Screen State) */}
       <section className="mt-6">
         <div className="surface-card p-5 shadow-elevation-1">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-              <Calendar className="size-4 text-primary" /> Today&apos;s Confirmed Appointment
-            </span>
-            <span className="rounded-full bg-accent-container px-2.5 py-1 text-[11px] font-bold text-accent-container-foreground">
-              10:40 AM Today
-            </span>
-          </div>
+          {appointment ? (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
+                  <Calendar className="size-4 text-primary" /> Confirmed Appointment
+                </span>
+                <span className="rounded-full bg-accent-container px-2.5 py-1 text-[11px] font-bold text-accent-container-foreground">
+                  {appointment.time}
+                </span>
+              </div>
 
-          <div className="mt-3 rounded-2xl bg-muted/60 p-3.5 border border-border/80">
-            <p className="font-display text-sm font-bold text-foreground">Dr. Ananya Raghavan — Interventional Cardiology</p>
-            <p className="mt-1 text-xs text-muted-foreground">Room 1-E-114 · Level 1 East Wing · Token C-042</p>
-          </div>
+              <div className="mt-3 rounded-2xl bg-muted/60 p-3.5 border border-border/80">
+                <p className="font-display text-sm font-bold text-foreground">
+                  {appointment.doctorName} — {appointment.department}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Room {appointment.room} · Level {appointment.floor} · Token {appointment.token}
+                </p>
+              </div>
 
-          <div className="mt-3 flex gap-2">
-            <Button asChild size="sm" className="ripple flex-1 rounded-xl font-semibold">
-              <Link to="/navigate">Navigate Now</Link>
-            </Button>
-            <Button asChild size="sm" variant="outline" className="ripple flex-1 rounded-xl font-semibold">
-              <Link to="/assistant">Reschedule via AI</Link>
-            </Button>
-          </div>
+              <div className="mt-3 flex gap-2">
+                <Button
+                  asChild
+                  size="sm"
+                  className="ripple flex-1 rounded-xl font-semibold"
+                  onClick={() =>
+                    setDestination({
+                      name: appointment.department,
+                      floor: appointment.floor,
+                      room: appointment.room,
+                      category: "doctor",
+                      doctorSpeciality: appointment.specialty,
+                    })
+                  }
+                >
+                  <Link to="/navigate">Navigate Now</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="ripple flex-1 rounded-xl font-semibold">
+                  <Link to="/doctors">View Doctors</Link>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
+                  <Calendar className="size-4 text-primary" /> Upcoming Appointments
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  No active appointments scheduled for this session.
+                </p>
+              </div>
+              <Button asChild size="sm" variant="outline" className="rounded-xl font-semibold">
+                <Link to="/doctors">Browse Doctors</Link>
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 

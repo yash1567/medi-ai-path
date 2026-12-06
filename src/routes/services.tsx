@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
   Accessibility,
   Car,
@@ -12,7 +13,8 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
-import { SERVICES } from "@/lib/hospital-data";
+import { SERVICES, type HospitalService } from "@/lib/hospital-data";
+import { fetchServices } from "@/lib/firestore-service";
 import { useAppState } from "@/lib/app-state";
 
 export const Route = createFileRoute("/services")({
@@ -44,11 +46,26 @@ const ICONS: Record<string, LucideIcon> = {
 function ServicesScreen() {
   const { setDestination } = useAppState();
   const navigate = useNavigate();
+  const [servicesList, setServicesList] = useState<HospitalService[]>(SERVICES);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchServices().then((data) => {
+      if (mounted && data && data.length > 0) {
+        setServicesList(data);
+      }
+    }).catch((err) => {
+      console.warn("Could not fetch remote services:", err);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <AppShell title="Hospital services" subtitle="Support facilities across the campus">
       <ul className="grid gap-3 sm:grid-cols-2">
-        {SERVICES.map((s) => {
+        {servicesList.map((s) => {
           const Icon = ICONS[s.icon] ?? Heart;
           return (
             <li key={s.id} className="surface-card animate-rise p-4 transition-shadow hover:shadow-elevation-3">

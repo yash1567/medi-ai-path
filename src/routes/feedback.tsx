@@ -4,6 +4,8 @@ import { Send, Star } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
+import { submitUserFeedback } from "@/lib/firestore-service";
+import { useAppState } from "@/lib/app-state";
 
 export const Route = createFileRoute("/feedback")({
   head: () => ({
@@ -18,18 +20,32 @@ export const Route = createFileRoute("/feedback")({
 });
 
 function FeedbackScreen() {
+  const { user } = useAppState();
   const [rating, setRating] = useState(0);
   const [text, setText] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   return (
     <AppShell title="Feedback" subtitle="Your rating tunes our routing model">
       <form
         className="surface-card animate-rise space-y-5 p-5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          toast.success("Thanks! Your feedback reached the MediNav team.");
-          setRating(0);
-          setText("");
+          setIsSubmitting(true);
+          try {
+            await submitUserFeedback({
+              rating,
+              comment: text.trim(),
+              userEmail: user?.email || "anonymous@medinav.ai",
+            });
+            toast.success("Thanks! Your feedback reached the MediNav team.");
+            setRating(0);
+            setText("");
+          } catch {
+            toast.error("Feedback recorded locally.");
+          } finally {
+            setIsSubmitting(false);
+          }
         }}
       >
         <fieldset>

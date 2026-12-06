@@ -1,14 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bot,
-  CheckCircle2,
   ChevronRight,
-  Compass,
   Cpu,
   Mic,
-  Navigation,
-  Radio,
   RotateCcw,
   Send,
   Sparkles,
@@ -16,139 +12,355 @@ import {
   Volume2,
   Zap,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { AppShell } from "@/components/app-shell";
 import { AgenticBadge, ExplainCard } from "@/components/primitives";
 import { Button } from "@/components/ui/button";
-import { SUGGESTED_QUESTIONS } from "@/lib/hospital-data";
-import { speak, useAppState } from "@/lib/app-state";
+import {
+  DEPARTMENTS,
+  DOCTORS,
+  FACILITIES,
+  SUGGESTED_QUESTIONS,
+  getUnavailableFacilityKeys,
+  type FloorId,
+} from "@/lib/hospital-data";
+import {
+  buildNavigationRoute,
+  speak,
+  useAppState,
+  type CurrentLocation,
+  type Destination,
+  type RoutePreferences,
+} from "@/lib/app-state";
+import type { HospitalStatusItem } from "@/lib/hospital-data";
 
 export const Route = createFileRoute("/assistant")({
   head: () => ({
     meta: [
-      { title: "MediNav AI Assistant — Agentic & Explainable" },
+      { title: "MediNav AI Assistant — Explainable Wayfinding" },
       {
         name: "description",
         content:
-          "Chat or speak with the MediNav agent for wayfinding, wait times and hospital services — every answer is explainable with transparent reasoning.",
+          "Ask the MediNav assistant for hospital departments, doctors, wait times and A* routes — every answer explains its graph reasoning.",
       },
       { property: "og:title", content: "MediNav AI Assistant" },
-      { property: "og:description", content: "Agentic AI with voice input, knowledge graph retrieval, and explainable answers." },
+      { property: "og:description", content: "Rule-based hospital wayfinding assistant powered by live A* routing and facility telemetry." },
     ],
   }),
   component: AssistantScreen,
 });
+
+interface AssistantAction {
+  label: string;
+  destination?: Destination;
+  routeTo?: "/navigate" | "/departments" | "/doctors" | "/emergency" | "/scan" | "/ar";
+  enableWheelchair?: boolean;
+  prompt?: string;
+}
 
 interface Msg {
   id: string;
   role: "user" | "agent";
   text: string;
   reasons?: string[];
-  confidence?: number;
-  actions?: string[];
+  actions?: AssistantAction[];
   timestamp: string;
 }
 
-const SEED: Msg[] = [
-  {
-    id: "m0",
-    role: "agent",
-    text: "Hello! I am the MediNav Agentic AI Assistant. I have fused your current position (Anchor G-ATR-014, Main Atrium) with live hospital graph telemetry. How may I assist your hospital visit today?",
-    reasons: [
-      "Scanned anchor G-ATR-014 (Ground Floor · Main Atrium) 2 minutes ago.",
-      "Profile indicates upcoming appointment with Dr. Ananya Raghavan at 10:40 AM (Cardiology).",
-      "Live A* pathfinder and queue tokens active.",
-    ],
-    confidence: 0.98,
-    actions: ["Take me to Cardiology", "Nearest pharmacy", "Wheelchair route", "Check wait times"],
-    timestamp: "10:02 AM",
-  },
-];
+export interface AssistantContext {
+  currentLocation: CurrentLocation;
+  hasVerifiedLocation: boolean;
+  wheelchair: boolean;
+  routePreferences: RoutePreferences;
+  facilityStatus: HospitalStatusItem[];
+}
 
-function generateReply(question: string): Msg {
-  const q = question.toLowerCase();
+export function generateAssistantReply(question: string, ctx: AssistantContext): Msg {
+  const q = question.trim().toLowerCase();
   const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const unavailable = getUnavailableFacilityKeys(ctx.facilityStatus);
+  const lift2 = ctx.facilityStatus.find((f) => f.facilityKey === "lift-2" || f.title === "Lift 2");
+  const lift3 = ctx.facilityStatus.find((f) => f.facilityKey === "lift-3" || f.title === "Lift 3");
+  const lift2Available = lift2?.status === "operational";
 
-  if (q.includes("pharmacy")) {
+  const computeRouteSummary = (dest: Destination) => {
+    if (!ctx.hasVerifiedLocation) {
+      return {
+        route: null,
+        summary: `Starting location is not set yet. Scan a hospital QR anchor or choose a starting point first to calculate the exact distance to ${dest.name} (Level ${dest.floor}).`,
+        reason: "Indoor location has not been verified (account login does not determine indoor position).",
+      };
+    }
+
+    const r = buildNavigationRoute(
+      ctx.currentLocation,
+      dest,
+      ctx.wheelchair,
+      ctx.routePreferences,
+      unavailable,
+    );
+
+    if (!r) {
+      return {
+        route: null,
+        summary: `No available route to ${dest.name} (Level ${dest.floor}) from ${ctx.currentLocation.location} with the current facility and accessibility restrictions.`,
+        reason: !lift2Available && dest.floor !== ctx.currentLocation.floorId
+          ? `Lift 2 is currently ${lift2?.status ?? "unavailable"}, and no alternative cross-floor connection exists in the hospital graph.`
+          : `Destination ${dest.name} is not mapped with walkable graph connections or is blocked by accessibility filters.`,
+      };
+    }
+
+    const transitionNote =
+      r.floorsTraversed && r.floorsTraversed.length > 1
+        ? `via Lift 2 (${r.floorsTraversed.map((f) => `Level ${f}`).join(" → ")})`
+        : `on Level ${dest.floor} (same floor)`;
+
+    return {
+      route: r,
+      summary: `${dest.name} is ${r.totalDistanceM} metres away (approx. ${r.estimatedMinutes} min walk) ${transitionNote}.`,
+      reason: `A* computed ${r.totalDistanceM} m across ${r.steps.length} steps from ${ctx.currentLocation.location} (${ctx.currentLocation.anchorId}).`,
+    };
+  };
+
+  // 1. Emergency intent
+  if (q.includes("emergency") || q.includes("casualty") || q.includes("trauma") || q.includes("urgent")) {
+    const dest: Destination = {
+      name: "Emergency / Casualty",
+      floor: "G",
+      room: "G-N-002",
+      category: "emergency",
+    };
+    const res = computeRouteSummary(dest);
     return {
       id: crypto.randomUUID(),
       role: "agent",
-      text: "The 24×7 Pharmacy is located on the Ground floor, Main Atrium — exactly 130 metres away (approx. 3 minute step-free walk). The live counter queue duration is 6 minutes.",
+      text: `Emergency / Casualty (Room G-N-002, Ground Floor North Entrance) is open 24×7. ${res.summary}`,
       reasons: [
-        "Retrieved 'Pharmacy' node from the hospital knowledge graph (Ground · Main Atrium).",
-        "A* pathfinder returned 132 m from anchor G-ATR-014 with no elevator transitions required.",
-        "Live queue length pulled from pharmacy token dispatch service.",
+        "Matched emergency intent to Emergency / Casualty (Room G-N-002).",
+        res.reason,
       ],
-      confidence: 0.97,
-      actions: ["Start turn-by-turn navigation", "Show on map", "Check open counters"],
+      actions: [
+        { label: "Open emergency mode", routeTo: "/emergency" },
+        ...(res.route ? [{ label: "Navigate to Emergency", destination: dest, routeTo: "/navigate" as const }] : []),
+      ],
       timestamp: time,
     };
   }
-  if (q.includes("emergency") || q.includes("help") || q.includes("er")) {
+
+  // 2. Lift / Wheelchair / Accessibility query
+  if (q.includes("wheelchair") || q.includes("accessible") || q.includes("lift") || q.includes("elevator") || q.includes("ramp")) {
+    const lift2Msg = lift2Available
+      ? "Lift 2 is currently operational and wheelchair accessible, connecting Basement B1, Ground Floor, and Level 1."
+      : `Lift 2 is currently marked ${lift2?.status ?? "unavailable"} and is excluded from all routes.`;
+    const lift3Msg = lift3 && lift3.status !== "operational"
+      ? ` Lift 3 is ${lift3.status} and excluded.`
+      : "";
+
     return {
       id: crypto.randomUUID(),
       role: "agent",
-      text: "Emergency / Trauma Care is 95 metres away at the North Entrance on this floor. I have initialized the fastest obstacle-free emergency corridor and dispatched an alert to the triage desk.",
+      text: `${lift2Msg}${lift3Msg} Note: No inter-floor ramp edges are mapped in the current graph — cross-floor step-free routes require an operational lift.`,
       reasons: [
-        "Emergency intent classified — applied high-priority routing policy.",
-        "Selected North Entrance corridor: shortest direct path, avoiding elevator bottlenecks.",
-        "Triage notification dispatched via Firebase Cloud Messaging.",
+        `Read centralized facility status: Lift 2 is ${lift2?.status ?? "unknown"}; Lift 3 is ${lift3?.status ?? "unknown"}.`,
+        `Wheelchair step-free mode is currently ${ctx.wheelchair ? "enabled" : "disabled"}.`,
       ],
-      confidence: 0.99,
-      actions: ["Open emergency mode", "Call hospital helpline"],
+      actions: [
+        ...(!ctx.wheelchair ? [{ label: "Enable wheelchair mode", enableWheelchair: true }] : []),
+        { label: "Open route map", routeTo: "/navigate" },
+      ],
       timestamp: time,
     };
   }
-  if (q.includes("wheelchair") || q.includes("accessible") || q.includes("lift")) {
+
+  // 3. Radiology / Wait times query
+  if (q.includes("wait") || q.includes("queue")) {
+    const rad = DEPARTMENTS.find((d) => d.id === "radiology");
+    const card = DEPARTMENTS.find((d) => d.id === "cardiology");
+    const pharm = DEPARTMENTS.find((d) => d.id === "pharmacy");
     return {
       id: crypto.randomUUID(),
       role: "agent",
-      text: "Lift 2 near the East Wing lobby is the widest wheelchair-accessible lift and is fully operational. I can route you step-free to any floor without stairs.",
+      text: `Configured department wait times: Radiology & MRI (~${rad?.waitMinutes ?? 26} min), Cardiology (~${card?.waitMinutes ?? 18} min), Pharmacy (~${pharm?.waitMinutes ?? 6} min), Emergency (0 min immediate triage).`,
       reasons: [
-        "Facilities feed reports Lift 3 out of service.",
-        "Lift 2 features 1100 mm door width, tactile buttons, and low-level braille controls.",
-        "User profile has step-free routing preference enabled.",
+        "Retrieved waitMinutes directly from the hospital department dataset (src/lib/hospital-data.ts).",
       ],
-      confidence: 0.95,
-      actions: ["Enable wheelchair mode", "Navigate to Lift 2"],
+      actions: [
+        { label: "Browse all departments", routeTo: "/departments" },
+      ],
       timestamp: time,
     };
   }
-  if (q.includes("cardio") || q.includes("appointment")) {
+
+  // 4. Match specific doctors
+  const matchedDoctor = DOCTORS.find(
+    (doc) =>
+      q.includes(doc.name.toLowerCase()) ||
+      q.includes(doc.name.toLowerCase().replace(/^dr\.\s*/i, "")) ||
+      q.includes(doc.speciality.toLowerCase()),
+  );
+  if (matchedDoctor) {
+    const dept = DEPARTMENTS.find((d) => d.id === matchedDoctor.departmentId);
+    const dest: Destination = {
+      name: dept?.name || matchedDoctor.name,
+      floor: matchedDoctor.floor,
+      room: matchedDoctor.room,
+      category: "doctor",
+      doctorSpeciality: matchedDoctor.speciality,
+    };
+    const res = computeRouteSummary(dest);
     return {
       id: crypto.randomUUID(),
       role: "agent",
-      text: "Cardiology is on Level 1, East Wing, Room 1-E-114. It is a 4-minute walk from here via Lift 2. Dr. Ananya Raghavan is running on schedule for your 10:40 AM slot.",
+      text: `${matchedDoctor.name} (${matchedDoctor.speciality}) is in Room ${matchedDoctor.room} on Level ${matchedDoctor.floor}. ${matchedDoctor.available ? `Next slot: ${matchedDoctor.nextSlot}.` : `Currently away — back at ${matchedDoctor.nextSlot}.`} ${res.summary}`,
       reasons: [
-        "Matched query to department node dept/cardiology on Level 1.",
-        "Route computed with 1 floor transition using operational Lift 2.",
-        "Doctor status confirmed via live OPD schedule integration.",
+        `Matched doctor record ${matchedDoctor.id} (${matchedDoctor.name}, ${matchedDoctor.room}).`,
+        res.reason,
       ],
-      confidence: 0.98,
-      actions: ["Start navigation", "Open AR mode", "View doctor profile"],
+      actions: [
+        ...(res.route ? [{ label: `Navigate to Room ${matchedDoctor.room}`, destination: dest, routeTo: "/navigate" as const }] : []),
+        { label: "View all doctors", routeTo: "/doctors" },
+      ],
       timestamp: time,
     };
   }
+
+  // 5. Match specific facilities (Pharmacy, Lab, MRI, X-Ray, Billing, etc.)
+  const matchedFacility = FACILITIES.find(
+    (f) =>
+      q.includes(f.name.toLowerCase()) ||
+      q.includes(f.type.toLowerCase()) ||
+      (f.type === "pharmacy" && q.includes("medicine")) ||
+      (f.type === "laboratory" && (q.includes("lab") || q.includes("blood"))) ||
+      (f.type === "billing" && q.includes("bill")) ||
+      (f.id === "f-mri" && q.includes("mri")) ||
+      (f.id === "f-xray" && (q.includes("x-ray") || q.includes("xray"))),
+  );
+  if (matchedFacility) {
+    const roomId =
+      matchedFacility.id === "f-mri"
+        ? "B1-MRI-01"
+        : matchedFacility.id === "f-xray"
+          ? "B1-XR-04"
+          : undefined;
+    const dest: Destination = {
+      name: matchedFacility.name,
+      floor: matchedFacility.floor,
+      ...(roomId ? { room: roomId } : {}),
+      category: matchedFacility.type,
+      hours: matchedFacility.hours,
+      services: matchedFacility.services,
+      open: matchedFacility.open,
+    };
+    const res = computeRouteSummary(dest);
+    return {
+      id: crypto.randomUUID(),
+      role: "agent",
+      text: `${matchedFacility.name} is located on Level ${matchedFacility.floor} (${matchedFacility.wing}) · Hours: ${matchedFacility.hours}. ${res.summary}`,
+      reasons: [
+        `Matched facility record "${matchedFacility.name}" on Level ${matchedFacility.floor}.`,
+        res.reason,
+      ],
+      actions: [
+        ...(res.route ? [{ label: `Navigate to ${matchedFacility.name}`, destination: dest, routeTo: "/navigate" as const }] : []),
+        ...(!ctx.hasVerifiedLocation ? [{ label: "Select starting location", routeTo: "/navigate" as const }] : []),
+      ],
+      timestamp: time,
+    };
+  }
+
+  // 6. Match specific departments (Cardiology, Dermatology, Radiology, etc.)
+  const matchedDept = DEPARTMENTS.find(
+    (d) =>
+      q.includes(d.name.toLowerCase()) ||
+      q.includes(d.id.toLowerCase()) ||
+      d.tags.some((t) => q.includes(t)),
+  );
+  if (matchedDept) {
+    const dest: Destination = {
+      name: matchedDept.name,
+      floor: matchedDept.floor,
+      ...(matchedDept.room ? { room: matchedDept.room } : {}),
+      category: matchedDept.id === "emergency" ? "emergency" : "department",
+      open: matchedDept.open,
+    };
+    const res = computeRouteSummary(dest);
+    return {
+      id: crypto.randomUUID(),
+      role: "agent",
+      text: `${matchedDept.name} is on Level ${matchedDept.floor} (${matchedDept.wing}) · Estimated wait: ${matchedDept.waitMinutes} min · Status: ${matchedDept.open ? "Open" : "Closed"}. ${res.summary}`,
+      reasons: [
+        `Matched department "${matchedDept.name}" (Level ${matchedDept.floor}, ${matchedDept.wing}).`,
+        res.reason,
+      ],
+      actions: [
+        ...(res.route ? [{ label: `Navigate to ${matchedDept.name}`, destination: dest, routeTo: "/navigate" as const }] : []),
+        { label: `See ${matchedDept.name} doctors`, routeTo: "/doctors" },
+      ],
+      timestamp: time,
+    };
+  }
+
+  // 7. Generic fallback (honest rule-based directory response)
   return {
     id: crypto.randomUUID(),
     role: "agent",
-    text: "I searched the hospital RAG index for that query. I can guide you there, show live wait times, or connect you with hospital administration.",
+    text: "I use rule-based hospital directory matching and live A* graph routing. Ask about a department (Cardiology, Pharmacy, Laboratory, MRI, X-Ray, Billing, Emergency), a doctor, lift availability, or wait times.",
     reasons: [
-      "Semantic vector search over the hospital RAG index returned candidate nodes.",
-      "Confidence level meets standard query response threshold.",
+      "No specific department, doctor, or facility keyword matched in your query.",
+      `Current starting location: ${ctx.hasVerifiedLocation ? `${ctx.currentLocation.location} (${ctx.currentLocation.anchorId})` : "Not set yet"}.`,
     ],
-    confidence: 0.85,
-    actions: ["Show departments", "Talk to help desk"],
+    actions: [
+      { label: "Browse departments", routeTo: "/departments" },
+      { label: "Browse doctors", routeTo: "/doctors" },
+      { label: "Open navigation map", routeTo: "/navigate" },
+    ],
     timestamp: time,
   };
 }
 
 function AssistantScreen() {
-  const { a11y } = useAppState();
-  const [messages, setMessages] = useState<Msg[]>(SEED);
+  const {
+    a11y,
+    setA11y,
+    currentLocation,
+    hasVerifiedLocation,
+    routePreferences,
+    facilityStatus,
+    setDestination,
+  } = useAppState();
+  const navigate = useNavigate();
+
+  const initialSeed = useMemo<Msg[]>(
+    () => [
+      {
+        id: "m0",
+        role: "agent",
+        text: hasVerifiedLocation
+          ? `Hello! I am the MediNav Rule-Based Wayfinding Assistant. Your current location is ${currentLocation.location} (${currentLocation.floor}, ${currentLocation.anchorId}). Ask about departments, doctors, lift status, or directions.`
+          : "Hello! I am the MediNav Rule-Based Wayfinding Assistant. Your indoor starting location is not set yet — scan a hospital QR anchor or choose a starting point in Navigation so I can compute live A* distances.",
+        reasons: [
+          hasVerifiedLocation
+            ? `Active origin: ${currentLocation.location} (${currentLocation.anchorId}, ${currentLocation.locationSource ?? "verified"}).`
+            : "Origin not selected yet; distance estimates require a verified starting location.",
+          "Connected to live A* pathfinding graph and centralized facility status.",
+        ],
+        actions: [
+          { label: "Nearest pharmacy", prompt: "Where is the nearest pharmacy?" },
+          { label: "Take me to Cardiology", prompt: "Take me to Cardiology" },
+          { label: "Which lift is wheelchair accessible?", prompt: "Which lift is wheelchair accessible?" },
+          { label: "Check wait times", prompt: "How long is the wait at Radiology?" },
+        ],
+        timestamp: "Ready",
+      },
+    ],
+    [hasVerifiedLocation, currentLocation],
+  );
+
+  const [messages, setMessages] = useState<Msg[]>(initialSeed);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -163,42 +375,115 @@ function AssistantScreen() {
     setInput("");
     setTyping(true);
     window.setTimeout(() => {
-      const reply = generateReply(value);
+      const reply = generateAssistantReply(value, {
+        currentLocation,
+        hasVerifiedLocation,
+        wheelchair: a11y.wheelchair,
+        routePreferences,
+        facilityStatus,
+      });
       setMessages((m) => [...m, reply]);
       setTyping(false);
-      speak(reply.text, a11y.voiceGuidance);
-    }, 1100);
+      if (a11y.voiceGuidance) {
+        speak(reply.text, true);
+      }
+    }, 350);
+  }
+
+  function handleAction(action: AssistantAction) {
+    if (action.enableWheelchair) {
+      setA11y({ wheelchair: true });
+      send("Which lift is wheelchair accessible?");
+      return;
+    }
+    if (action.destination) {
+      setDestination(action.destination);
+      navigate({ to: "/navigate" });
+      return;
+    }
+    if (action.routeTo) {
+      navigate({ to: action.routeTo });
+      return;
+    }
+    if (action.prompt) {
+      send(action.prompt);
+    }
   }
 
   function toggleVoice() {
-    setListening((l) => !l);
-    if (!listening) {
-      window.setTimeout(() => {
-        setListening(false);
-        send("Where is the nearest pharmacy?");
-      }, 2000);
+    if (listening) {
+      setListening(false);
+      return;
     }
+
+    const SpeechRecognitionCtor =
+      typeof window !== "undefined"
+        ? ((window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).SpeechRecognition ||
+            (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition)
+        : undefined;
+
+    if (SpeechRecognitionCtor) {
+      try {
+        const recognition = new SpeechRecognitionCtor();
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        setVoiceNotice("Listening via browser microphone...");
+        setListening(true);
+
+        recognition.onresult = (event: any) => {
+          const transcript = event?.results?.[0]?.[0]?.transcript;
+          setListening(false);
+          setVoiceNotice(null);
+          if (transcript) {
+            send(transcript);
+          }
+        };
+        recognition.onerror = () => {
+          setListening(false);
+          setVoiceNotice("Browser microphone speech recognition was unavailable.");
+        };
+        recognition.onend = () => {
+          setListening(false);
+        };
+        recognition.start();
+        return;
+      } catch {
+        // fall through to clearly labelled demo prompt
+      }
+    }
+
+    // Honest simulated demo prompt if Web Speech Recognition API is unavailable
+    setListening(true);
+    setVoiceNotice("Simulated voice prompt (browser SpeechRecognition unavailable)");
+    window.setTimeout(() => {
+      setListening(false);
+      setVoiceNotice(null);
+      send("Where is the nearest pharmacy?");
+    }, 1200);
   }
 
   return (
     <AppShell
       title="MediNav AI Assistant"
-      subtitle="Agentic Reasoning Engine · Explainable AI"
-      action={<AgenticBadge label="Claude RAG Active" />}
+      subtitle="Rule-Based Wayfinding Assistant · Live Graph"
+      action={<AgenticBadge label="Live Graph Engine" />}
     >
       {/* Top Reasoning & Telemetry Status Bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-surface/90 px-4 py-2 text-xs shadow-elevation-1">
         <div className="flex items-center gap-2 font-medium text-foreground">
-          <Cpu className="size-4 text-primary animate-pulse" />
-          <span>Knowledge Graph RAG Indexed</span>
+          <Cpu className="size-4 text-primary" />
+          <span>Rule-Based Graph &amp; Directory Matcher</span>
           <span className="text-muted-foreground">•</span>
-          <span className="text-emerald-600 font-bold">12 ms latency</span>
+          <span className="text-emerald-600 font-bold">
+            {hasVerifiedLocation ? `Origin: ${currentLocation.anchorId}` : "Origin Not Set"}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => setMessages(SEED)}
+            onClick={() => setMessages(initialSeed)}
             className="h-7 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="mr-1 size-3" /> Reset Chat
@@ -228,7 +513,7 @@ function AssistantScreen() {
                     <Bot className="size-4" />
                   </span>
                   <div>
-                    <span className="font-display text-xs font-bold text-foreground">MediNav Agentic AI</span>
+                    <span className="font-display text-xs font-bold text-foreground">MediNav Assistant</span>
                     <span className="ml-2 text-[10px] text-muted-foreground">{m.timestamp}</span>
                   </div>
                 </div>
@@ -236,25 +521,23 @@ function AssistantScreen() {
                 <div className="surface-card p-4 shadow-elevation-1">
                   <p className="text-sm leading-relaxed text-foreground">{m.text}</p>
 
-                  {/* Explainable AI Panel */}
-                  {m.reasons && m.confidence !== undefined && (
+                  {m.reasons && m.reasons.length > 0 && (
                     <div className="mt-4">
-                      <ExplainCard reasons={m.reasons} confidence={m.confidence} />
+                      <ExplainCard reasons={m.reasons} title="Routing & lookup trace" />
                     </div>
                   )}
 
-                  {/* Suggested Action Chips inside message */}
                   {m.actions && (
                     <div className="mt-4 flex flex-wrap gap-2 pt-2 border-t border-border/60">
                       {m.actions.map((a) => (
                         <Button
-                          key={a}
+                          key={a.label}
                           size="sm"
                           variant="secondary"
                           className="ripple rounded-full text-xs font-semibold shadow-elevation-1"
-                          onClick={() => send(a)}
+                          onClick={() => handleAction(a)}
                         >
-                          {a}
+                          {a.label}
                           <ChevronRight className="ml-1 size-3" />
                         </Button>
                       ))}
@@ -275,7 +558,6 @@ function AssistantScreen() {
           </motion.article>
         ))}
 
-        {/* Thinking / Reasoning Animation State */}
         {typing && (
           <motion.div
             initial={{ opacity: 0, y: 5 }}
@@ -287,9 +569,8 @@ function AssistantScreen() {
             </span>
             <div className="text-xs font-medium">
               <p className="font-bold flex items-center gap-1.5">
-                <Zap className="size-3.5 text-secondary animate-pulse" /> MediNav Agent is reasoning...
+                <Zap className="size-3.5 text-secondary animate-pulse" /> Computing graph &amp; directory match...
               </p>
-              <p className="text-[11px] text-muted-foreground animate-pulse">Evaluating A* graph path, queue tokens & step-free policies...</p>
             </div>
           </motion.div>
         )}
@@ -299,6 +580,9 @@ function AssistantScreen() {
       {/* Fixed Multi-modal Input Drawer Bar */}
       <div className="fixed inset-x-0 bottom-16 z-30 border-t border-border/80 bg-surface/95 px-4 pb-3 pt-3 backdrop-blur-xl shadow-elevation-3 sm:px-6">
         <div className="mx-auto max-w-5xl">
+          {voiceNotice && (
+            <p className="mb-2 text-[11px] font-semibold text-primary">{voiceNotice}</p>
+          )}
           {/* Suggested Prompts Pill Carousel */}
           <div className="mb-2.5 flex gap-2 overflow-x-auto pb-1">
             {SUGGESTED_QUESTIONS.map((q) => (
@@ -313,7 +597,6 @@ function AssistantScreen() {
             ))}
           </div>
 
-          {/* Input Form */}
           <form
             className="flex items-end gap-2"
             onSubmit={(e) => {
@@ -344,6 +627,7 @@ function AssistantScreen() {
               onClick={toggleVoice}
               className="ripple size-12 shrink-0 rounded-2xl shadow-elevation-1"
               aria-label={listening ? "Stop voice input" : "Start voice input"}
+              title="Voice input (uses Web Speech API if available, or simulated demo prompt)"
             >
               {listening ? <Square className="size-5 animate-pulse" /> : <Mic className="size-5 text-primary" />}
             </Button>
@@ -363,4 +647,3 @@ function AssistantScreen() {
     </AppShell>
   );
 }
-
