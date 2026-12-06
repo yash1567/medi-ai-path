@@ -63,7 +63,7 @@ function DoctorsScreen() {
 
   return (
     <AppShell title="Doctors" subtitle={`${results.length} consultants on duty today`}>
-      <div className="surface-card sticky top-[4.6rem] z-20 flex items-center gap-3 px-4 py-3">
+      <div className="surface-card sticky top-[3.9rem] z-20 flex items-center gap-3 px-4 py-3 sm:top-[4.6rem]">
         <Search className="size-5 shrink-0 text-muted-foreground" />
         <label htmlFor="doc-search" className="sr-only">
           Search doctors
@@ -102,7 +102,7 @@ function DoctorsScreen() {
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {results.map((d) => (
           <li key={d.id} className="surface-card animate-rise p-4 transition-shadow hover:shadow-elevation-3">
-            <div className="flex min-w-0 items-start gap-3">
+            <div className="flex min-w-0 flex-wrap items-start gap-2.5 sm:flex-nowrap sm:gap-3">
               <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-container text-sm font-semibold text-primary-container-foreground">
                 {d.name.split(" ")[1]?.[0] ?? "D"}
                 {d.name.split(" ")[2]?.[0] ?? ""}

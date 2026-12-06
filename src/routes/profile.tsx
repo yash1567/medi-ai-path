@@ -71,7 +71,7 @@ export function ProfileScreen() {
         <div className="surface-card p-5 shadow-elevation-1">
           {appointment ? (
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
                   <Calendar className="size-4 text-primary" /> Confirmed Appointment
                 </span>
@@ -134,12 +134,12 @@ export function ProfileScreen() {
         <h3 className="font-display text-sm font-bold text-foreground">Medical & Accessibility Preferences</h3>
 
         <div className="surface-card divide-y divide-border/80 p-0 shadow-elevation-1">
-          <div className="flex items-center justify-between p-4">
-            <div className="flex items-center gap-3">
-              <span className="grid size-9 place-items-center rounded-xl bg-primary-container text-primary">
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-container text-primary">
                 <Accessibility className="size-5" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-bold text-foreground">Step-Free Wheelchair Routing</p>
                 <p className="text-xs text-muted-foreground">Avoid stairs and prioritize wide operational elevators</p>
               </div>
@@ -147,19 +147,19 @@ export function ProfileScreen() {
             <button
               type="button"
               onClick={() => setA11y({ wheelchair: !a11y.wheelchair })}
-              className={`relative h-6 w-11 rounded-full transition-colors ${a11y.wheelchair ? "bg-primary" : "bg-muted-foreground/30"}`}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${a11y.wheelchair ? "bg-primary" : "bg-muted-foreground/30"}`}
               aria-label="Toggle Wheelchair preference"
             >
               <span className={`block size-5 rounded-full bg-white shadow-elevation-1 transition-transform ${a11y.wheelchair ? "translate-x-5" : "translate-x-0.5"}`} />
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-4">
-            <div className="flex items-center gap-3">
-              <span className="grid size-9 place-items-center rounded-xl bg-secondary-container text-secondary">
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary-container text-secondary">
                 <Volume2 className="size-5" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-bold text-foreground">Voice Guidance Aloud</p>
                 <p className="text-xs text-muted-foreground">Spoken turn-by-turn prompts during route navigation</p>
               </div>
@@ -167,7 +167,7 @@ export function ProfileScreen() {
             <button
               type="button"
               onClick={() => setA11y({ voiceGuidance: !a11y.voiceGuidance })}
-              className={`relative h-6 w-11 rounded-full transition-colors ${a11y.voiceGuidance ? "bg-primary" : "bg-muted-foreground/30"}`}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${a11y.voiceGuidance ? "bg-primary" : "bg-muted-foreground/30"}`}
               aria-label="Toggle Voice Guidance"
             >
               <span className={`block size-5 rounded-full bg-white shadow-elevation-1 transition-transform ${a11y.voiceGuidance ? "translate-x-5" : "translate-x-0.5"}`} />

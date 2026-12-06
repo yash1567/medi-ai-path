@@ -470,9 +470,9 @@ function AssistantScreen() {
       action={<AgenticBadge label="Live Graph Engine" />}
     >
       {/* Top Reasoning & Telemetry Status Bar */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-surface/90 px-4 py-2 text-xs shadow-elevation-1">
-        <div className="flex items-center gap-2 font-medium text-foreground">
-          <Cpu className="size-4 text-primary" />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-surface/90 px-3 py-2 text-xs shadow-elevation-1 sm:px-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-medium text-foreground sm:gap-2">
+          <Cpu className="size-4 shrink-0 text-primary" />
           <span>Rule-Based Graph &amp; Directory Matcher</span>
           <span className="text-muted-foreground">•</span>
           <span className="text-emerald-600 font-bold">
@@ -502,12 +502,12 @@ function AssistantScreen() {
             className={m.role === "user" ? "flex justify-end" : "flex justify-start"}
           >
             {m.role === "user" ? (
-              <div className="max-w-[85%] rounded-3xl rounded-br-md bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground shadow-elevation-1">
+              <div className="max-w-[88%] break-words rounded-3xl rounded-br-md bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground shadow-elevation-1 sm:max-w-[85%]">
                 <p>{m.text}</p>
                 <span className="mt-1 block text-right text-[10px] opacity-75">{m.timestamp}</span>
               </div>
             ) : (
-              <div className="max-w-[92%] space-y-3 sm:max-w-[85%]">
+              <div className="min-w-0 max-w-[95%] space-y-3 sm:max-w-[85%]">
                 <div className="flex items-center gap-2">
                   <span className="grid size-8 place-items-center rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-elevation-1">
                     <Bot className="size-4" />
@@ -578,7 +578,7 @@ function AssistantScreen() {
       </div>
 
       {/* Fixed Multi-modal Input Drawer Bar */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-border/80 bg-surface/95 px-4 pb-3 pt-3 backdrop-blur-xl shadow-elevation-3 sm:px-6">
+      <div className="fixed inset-x-0 bottom-[4.15rem] z-30 border-t border-border/80 bg-surface/95 px-3 pb-2.5 pt-2.5 backdrop-blur-xl shadow-elevation-3 sm:bottom-[4.5rem] sm:px-6 sm:pb-3 sm:pt-3">
         <div className="mx-auto max-w-5xl">
           {voiceNotice && (
             <p className="mb-2 text-[11px] font-semibold text-primary">{voiceNotice}</p>
@@ -598,19 +598,19 @@ function AssistantScreen() {
           </div>
 
           <form
-            className="flex items-end gap-2"
+            className="flex items-end gap-1.5 sm:gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               send(input);
             }}
           >
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <input
                 id="ask"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask MediNav anything about navigation, doctors or wait times..."
-                className="h-12 w-full rounded-2xl border border-input bg-background px-4 text-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary shadow-elevation-1"
+                placeholder="Ask MediNav about navigation, doctors..."
+                className="h-11 w-full min-w-0 rounded-2xl border border-input bg-background px-3.5 text-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary shadow-elevation-1 sm:h-12 sm:px-4"
               />
               {listening && (
                 <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1 text-xs font-bold text-destructive">
@@ -625,7 +625,7 @@ function AssistantScreen() {
               size="icon"
               variant={listening ? "destructive" : "outline"}
               onClick={toggleVoice}
-              className="ripple size-12 shrink-0 rounded-2xl shadow-elevation-1"
+              className="ripple size-11 shrink-0 rounded-2xl shadow-elevation-1 sm:size-12"
               aria-label={listening ? "Stop voice input" : "Start voice input"}
               title="Voice input (uses Web Speech API if available, or simulated demo prompt)"
             >
@@ -636,7 +636,7 @@ function AssistantScreen() {
               type="submit"
               size="icon"
               disabled={!input.trim() || typing}
-              className="ripple size-12 shrink-0 rounded-2xl bg-primary text-primary-foreground shadow-elevation-1"
+              className="ripple size-11 shrink-0 rounded-2xl bg-primary text-primary-foreground shadow-elevation-1 sm:size-12"
               aria-label="Send message"
             >
               <Send className="size-5" />

@@ -50,7 +50,7 @@ function FeedbackScreen() {
       >
         <fieldset>
           <legend className="text-sm font-medium">How was your navigation experience?</legend>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-1.5 sm:gap-2">
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
@@ -58,9 +58,9 @@ function FeedbackScreen() {
                 onClick={() => setRating(n)}
                 aria-label={`${n} star${n > 1 ? "s" : ""}`}
                 aria-pressed={rating === n}
-                className="ripple grid size-12 place-items-center rounded-2xl border border-border transition-colors aria-pressed:border-warning"
+                className="ripple grid size-10 place-items-center rounded-2xl border border-border transition-colors aria-pressed:border-warning sm:size-12"
               >
-                <Star className={`size-6 ${n <= rating ? "fill-warning text-warning" : "text-muted-foreground"}`} />
+                <Star className={`size-5 sm:size-6 ${n <= rating ? "fill-warning text-warning" : "text-muted-foreground"}`} />
               </button>
             ))}
           </div>

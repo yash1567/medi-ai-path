@@ -664,11 +664,11 @@ function NavigateScreen() {
 
         {/* ── NAVIGATION FLOW STEPPER ── */}
         <div
-          className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+          className="rounded-2xl border border-slate-200 bg-white px-2.5 py-2.5 shadow-sm sm:px-4 sm:py-3"
           role="group"
           aria-label="Navigation flow"
         >
-          <ol className="flex items-center gap-1 sm:gap-2">
+          <ol className="grid grid-cols-5 items-start gap-1 sm:flex sm:items-center sm:gap-2">
             {FLOW_STEPS.map((label, i) => {
               const arrived = navigationStatus === "arrived";
               const isError = Boolean(destination && !route);
@@ -693,7 +693,7 @@ function NavigateScreen() {
               return (
                 <Fragment key={label}>
                   <li
-                    className={`flex items-center gap-1.5 ${
+                    className={`flex min-w-0 flex-col items-center gap-1 text-center sm:flex-row sm:gap-1.5 sm:text-left ${
                       done
                         ? "text-emerald-700"
                         : isError && active
@@ -716,14 +716,14 @@ function NavigateScreen() {
                     >
                       {done ? <CheckCircle2 className="size-3.5" /> : i + 1}
                     </span>
-                    <span className={`whitespace-nowrap ${active ? "font-bold" : ""}`}>
+                    <span className={`max-w-full truncate text-[10px] leading-tight sm:whitespace-nowrap sm:text-xs ${active ? "font-bold" : ""}`}>
                       {label}
                     </span>
                   </li>
                   {i < FLOW_STEPS.length - 1 && (
                     <span
                       aria-hidden="true"
-                      className={`h-px min-w-2 flex-1 ${done ? "bg-emerald-300" : "bg-slate-200"}`}
+                      className={`hidden h-px min-w-2 flex-1 sm:block ${done ? "bg-emerald-300" : "bg-slate-200"}`}
                     />
                   )}
                 </Fragment>
@@ -879,16 +879,16 @@ function NavigateScreen() {
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
                 Quick Destination Suggestions
               </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
                 {QUICK_SUGGESTIONS.map((item) => (
                   <button
                     key={item.name}
                     type="button"
                     onClick={() => setDestination(item)}
-                    className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-left transition-all hover:border-blue-300 hover:bg-blue-50/50"
+                    className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-left transition-all hover:border-blue-300 hover:bg-blue-50/50"
                   >
-                    <div>
-                      <p className="font-bold text-xs text-slate-900">{item.name}</p>
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-xs text-slate-900">{item.name}</p>
                       <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">
                         {item.description}
                       </p>
@@ -1351,60 +1351,60 @@ function NavigateScreen() {
             unavailableFacilities={unavailableFacilities}
             wheelchair={a11y.wheelchair}
             showRoute={Boolean(destination && activeRoute)}
-            className="h-64 sm:h-80"
+            className="min-h-[260px] sm:min-h-[340px]"
           />
 
           {/* Metric Bar: ETA, Distance, Floor */}
           <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 bg-white py-3 text-center">
-            <div>
+            <div className="min-w-0 px-1.5 sm:px-3">
               <div className="flex items-center justify-center gap-1 text-blue-600">
-                <Clock className="size-3.5" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  {navigationActive ? "Est. Remaining" : "ETA"}
+                <Clock className="size-3.5 shrink-0" />
+                <span className="truncate text-[9px] font-bold uppercase tracking-wider text-slate-400 sm:text-[10px]">
+                  {navigationActive ? "Est. Left" : "ETA"}
                 </span>
               </div>
-              <p className="mt-0.5 font-display text-lg font-bold text-slate-900">
+              <p className="mt-0.5 font-display text-base font-bold text-slate-900 sm:text-lg">
                 {destination ? `${etaMinutes} min` : "--"}
               </p>
-              <p className="text-[10px] text-slate-400">Normal walking pace</p>
+              <p className="truncate text-[10px] text-slate-400">Walking pace</p>
             </div>
 
-            <div>
+            <div className="min-w-0 px-1.5 sm:px-3">
               <div className="flex items-center justify-center gap-1 text-blue-600">
-                <Footprints className="size-3.5" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <Footprints className="size-3.5 shrink-0" />
+                <span className="truncate text-[9px] font-bold uppercase tracking-wider text-slate-400 sm:text-[10px]">
                   {navigationActive ? "Remaining" : "Distance"}
                 </span>
               </div>
-              <p className="mt-0.5 font-display text-lg font-bold text-slate-900">
+              <p className="mt-0.5 font-display text-base font-bold text-slate-900 sm:text-lg">
                 {destination ? `${navigationActive ? remainingDist : totalDist} m` : "--"}
               </p>
-              <p className="text-[10px] text-slate-400">
+              <p className="truncate text-[10px] text-slate-400">
                 {destination
                   ? navigationStatus === "arrived"
-                    ? "Arrived at destination"
+                    ? "Arrived"
                     : navigationActive
                       ? navigationStatus === "paused"
-                        ? `Paused · Step ${effectiveStepIndex + 1} of ${steps.length}`
-                        : `Demo Step ${effectiveStepIndex + 1} of ${steps.length}`
-                      : "Route Ready · Stationary"
+                        ? `Paused · ${effectiveStepIndex + 1}/${steps.length}`
+                        : `Step ${effectiveStepIndex + 1} of ${steps.length}`
+                      : "Route Ready"
                   : `At ${currentLocation.location}`}
               </p>
             </div>
 
-            <div>
+            <div className="min-w-0 px-1.5 sm:px-3">
               <div className="flex items-center justify-center gap-1 text-blue-600">
-                <Layers className="size-3.5" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <Layers className="size-3.5 shrink-0" />
+                <span className="truncate text-[9px] font-bold uppercase tracking-wider text-slate-400 sm:text-[10px]">
                   Target Floor
                 </span>
               </div>
-              <p className="mt-0.5 font-display text-lg font-bold text-slate-900">
+              <p className="mt-0.5 font-display text-base font-bold text-slate-900 sm:text-lg">
                 {destination ? `Level ${destinationFloorId ?? destination.floor}` : `Level ${currentFloorId}`}
               </p>
-              <p className="text-[10px] text-slate-400">
+              <p className="truncate text-[10px] text-slate-400">
                 {!destination
-                  ? "Select destination"
+                  ? "Select dest."
                   : !activeRoute
                     ? "Unavailable"
                     : activeRoute.floorsTraversed && activeRoute.floorsTraversed.length > 1
@@ -1625,7 +1625,7 @@ function NavigateScreen() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-3">
             <button
               type="button"
               onClick={() => {
@@ -1744,13 +1744,13 @@ function NavigateScreen() {
                       {idx + 1}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                         <p
-                          className={`text-xs font-semibold ${isCurrent ? "text-blue-900 font-bold" : "text-slate-800"}`}
+                          className={`min-w-0 flex-1 text-xs font-semibold ${isCurrent ? "text-blue-900 font-bold" : "text-slate-800"}`}
                         >
                           {st.text}
                         </p>
-                        <span className="shrink-0 text-[10px] font-bold text-slate-500 ml-2">
+                        <span className="shrink-0 text-[10px] font-bold text-slate-500">
                           {st.dist}
                         </span>
                       </div>

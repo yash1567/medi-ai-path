@@ -49,7 +49,7 @@ function DepartmentsScreen() {
 
   return (
     <AppShell title="Departments" subtitle={`${results.length} of ${departmentsList.length} matching`}>
-      <div className="surface-card sticky top-[4.6rem] z-20 flex items-center gap-3 px-4 py-3">
+      <div className="surface-card sticky top-[3.9rem] z-20 flex items-center gap-3 px-4 py-3 sm:top-[4.6rem]">
         <Search className="size-5 shrink-0 text-muted-foreground" />
         <label htmlFor="dept-search" className="sr-only">
           Search departments
@@ -107,7 +107,7 @@ function DepartmentsScreen() {
               )}
             </div>
 
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
                 className="ripple rounded-full"

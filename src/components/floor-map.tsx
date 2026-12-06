@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { AlertTriangle, Info, MapPinOff } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
+import { AlertTriangle, Info, MapPinOff, Minus, Plus, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FLOOR_LAYOUT_STATUS, FLOOR_SVG_ROOMS, type FloorId } from "@/lib/hospital-data";
 import type { SpatialNode } from "@/lib/navigation/types";
@@ -211,14 +211,113 @@ export function FloorMap({
   const elevatorNodes = nodesOnFloor.filter((n) => n.type === "elevator");
   const anchorNodes = nodesOnFloor.filter((n) => n.type === "anchor");
 
+  // Interactive Zoom & Touch/Pointer Pan state (preserves all SVG coordinates 0..310 x 0..220)
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; baseX: number; baseY: number } | null>(null);
+  const pinchRef = useRef<{ startDist: number; startZoom: number } | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, [floor]);
+
+  const clampPan = (nextX: number, nextY: number, z: number) => {
+    if (z <= 1) return { x: 0, y: 0 };
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const maxX = rect ? (rect.width * (z - 1)) / 2 : 140 * (z - 1);
+    const maxY = rect ? (rect.height * (z - 1)) / 2 : 100 * (z - 1);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, nextX)),
+      y: Math.max(-maxY, Math.min(maxY, nextY)),
+    };
+  };
+
+  const updateZoom = (nextZoomRaw: number) => {
+    const nextZoom = Math.max(1, Math.min(2.5, Math.round(nextZoomRaw * 100) / 100));
+    setZoom(nextZoom);
+    setPan((prev) => clampPan(prev.x, prev.y, nextZoom));
+  };
+
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1 || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseX: pan.x,
+      baseY: pan.y,
+    };
+  };
+
+  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    setPan(clampPan(dragRef.current.baseX + dx, dragRef.current.baseY + dy, zoom));
+  };
+
+  const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (dragRef.current && dragRef.current.pointerId === e.pointerId) {
+      dragRef.current = null;
+    }
+  };
+
+  const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2) {
+      const t0 = e.touches[0]!;
+      const t1 = e.touches[1]!;
+      pinchRef.current = {
+        startDist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+        startZoom: zoom,
+      };
+      dragRef.current = null;
+    }
+  };
+
+  const handleTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2 && pinchRef.current) {
+      const t0 = e.touches[0]!;
+      const t1 = e.touches[1]!;
+      const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      if (pinchRef.current.startDist > 0) {
+        updateZoom(pinchRef.current.startZoom * (dist / pinchRef.current.startDist));
+      }
+    }
+  };
+
+  const handleTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length < 2) {
+      pinchRef.current = null;
+    }
+  };
+
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-3xl border border-border bg-surface-variant select-none",
+        "relative flex flex-col overflow-hidden rounded-3xl border border-border bg-surface-variant select-none",
         className,
       )}
     >
-      <div className="grid-blueprint absolute inset-0 opacity-60" aria-hidden="true" />
+      {/* ── Interactive Map Canvas Viewport ── */}
+      <div
+        ref={viewportRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        style={{ touchAction: zoom > 1 ? "none" : "pan-y" }}
+        className={cn(
+          "relative min-h-[205px] flex-1 overflow-hidden sm:min-h-[265px]",
+          zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-default",
+        )}
+      >
+        <div className="grid-blueprint absolute inset-0 opacity-60" aria-hidden="true" />
 
       {/* ── Empty State 0: Floor map not configured (e.g. unmapped Levels 2 and 3) ── */}
       {!isFloorMapConfigured && (
@@ -291,9 +390,15 @@ export function FloorMap({
         </div>
       )}
 
-      {/* ── SVG Floor Plan Canvas (ViewBox: 0 0 310 220) ── */}
+      {/* ── SVG Floor Plan Canvas (ViewBox: 0 0 310 220, preserves exact room & route aspect ratio) ── */}
       <svg
         viewBox="0 0 310 220"
+        preserveAspectRatio="xMidYMid meet"
+        style={{
+          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+          transformOrigin: "center center",
+          transition: dragRef.current ? "none" : "transform 160ms ease-out",
+        }}
         className={cn("relative h-full w-full", !isFloorMapConfigured && "opacity-25")}
         role="img"
         aria-label={`Floor plan of level ${floor}${destination ? `, route to ${destination}` : ""}`}
@@ -543,37 +648,40 @@ export function FloorMap({
           </g>
         )}
       </svg>
+      </div>
 
-      {/* ── Bottom Metadata Chips ── */}
-      <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-medium pointer-events-auto">
+      {/* ── Non-Overlapping Bottom Metadata & Zoom Control Bar ── */}
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-surface/95 px-2.5 py-2 backdrop-blur-sm sm:px-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[10px] font-medium">
           {!isFloorMapConfigured ? (
-            <span className="rounded-full bg-surface/95 px-2.5 py-1 text-muted-foreground shadow-elevation-1 backdrop-blur-sm">
+            <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
               Map not mapped ({rooms.length} directory rooms)
             </span>
           ) : !hasVerifiedOrigin && !activeDemoNode ? (
-            <span className="rounded-full bg-amber-50/95 px-2.5 py-1 text-amber-800 border border-amber-200 shadow-elevation-1 backdrop-blur-sm">
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-800 border border-amber-200">
               Origin not selected
             </span>
           ) : isUserOnThisFloor ? (
-            <span className="rounded-full bg-surface/90 px-2.5 py-1 text-muted-foreground shadow-elevation-1 flex items-center gap-1.5 backdrop-blur-sm">
-              <span className="size-1.5 rounded-full bg-secondary animate-pulse" />
-              {simulatedPosition
-                ? simulatedPosition.source === "demo_simulation"
-                  ? `Demo Walking: ${simulatedPosition.label}`
-                  : `Live Position: ${simulatedPosition.label}`
-                : activeDemoNode
-                  ? `Demo step: ${activeDemoNode.label}`
-                  : "You are here"}
+            <span className="rounded-full bg-muted/80 px-2.5 py-1 text-muted-foreground flex max-w-full items-center gap-1.5">
+              <span className="size-1.5 shrink-0 rounded-full bg-secondary animate-pulse" />
+              <span className="truncate">
+                {simulatedPosition
+                  ? simulatedPosition.source === "demo_simulation"
+                    ? `Demo Walking: ${simulatedPosition.label}`
+                    : `Live Position: ${simulatedPosition.label}`
+                  : activeDemoNode
+                    ? `Demo step: ${activeDemoNode.label}`
+                    : "You are here"}
+              </span>
             </span>
           ) : (
-            <span className="rounded-full bg-surface/90 px-2.5 py-1 text-muted-foreground shadow-elevation-1 backdrop-blur-sm">
+            <span className="rounded-full bg-muted/80 px-2.5 py-1 text-muted-foreground">
               Your position: Level {userFloor}
             </span>
           )}
 
           {destination && (
-            <span className="rounded-full bg-accent-container px-2.5 py-1 text-accent-container-foreground shadow-elevation-1 font-semibold truncate max-w-[180px] backdrop-blur-sm">
+            <span className="rounded-full bg-accent-container px-2.5 py-1 text-accent-container-foreground font-semibold truncate max-w-[160px] sm:max-w-[200px]">
               {isViewingDifferentFloorFromDest && authoritativeDestFloor
                 ? `${destination} (Level ${authoritativeDestFloor})`
                 : destination}
@@ -581,26 +689,71 @@ export function FloorMap({
           )}
 
           {wheelchair && (
-            <span className="rounded-full bg-secondary-container px-2.5 py-1 text-secondary-container-foreground shadow-elevation-1 backdrop-blur-sm">
+            <span className="rounded-full bg-secondary-container px-2.5 py-1 text-secondary-container-foreground">
               Step-free route
             </span>
           )}
 
           {floorSegments.length > 0 && (
-            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-primary font-semibold shadow-elevation-1 backdrop-blur-sm">
+            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-primary font-semibold">
               A* Calculated Path
             </span>
           )}
 
           {isFloorMapConfigured && isDemoFloorLayout && (
-            <span className="rounded-full bg-amber-50/95 border border-amber-200 px-2.5 py-1 text-amber-800 font-semibold shadow-elevation-1 backdrop-blur-sm">
+            <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-amber-800 font-semibold">
               Demo Layout (Partial)
             </span>
           )}
         </div>
 
-        <div className="text-[10px] font-bold text-muted-foreground/80 bg-surface/90 px-2 py-0.5 rounded-lg shadow-elevation-1 backdrop-blur-sm">
-          {isViewingDifferentFloorFromDest ? `Viewing: Level ${floor}` : `Level ${floor}`}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isFloorMapConfigured && (
+            <div
+              className="inline-flex items-center rounded-lg border border-border bg-background p-0.5 text-[10px] font-bold text-foreground shadow-elevation-1"
+              role="group"
+              aria-label="Map zoom controls"
+            >
+              <button
+                type="button"
+                onClick={() => updateZoom(zoom - 0.25)}
+                disabled={zoom <= 1}
+                aria-label="Zoom out floor map"
+                className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-40"
+              >
+                <Minus className="size-3" />
+              </button>
+              <span className="min-w-[2.1rem] text-center font-mono text-[10px]">
+                {zoom.toFixed(1)}×
+              </span>
+              <button
+                type="button"
+                onClick={() => updateZoom(zoom + 0.25)}
+                disabled={zoom >= 2.5}
+                aria-label="Zoom in floor map"
+                className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-40"
+              >
+                <Plus className="size-3" />
+              </button>
+              {zoom > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setZoom(1);
+                    setPan({ x: 0, y: 0 });
+                  }}
+                  aria-label="Reset map zoom and pan"
+                  className="grid size-6 place-items-center rounded-md text-primary hover:bg-primary/10"
+                >
+                  <RotateCcw className="size-3" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="text-[10px] font-bold text-muted-foreground bg-muted px-2 py-1 rounded-lg">
+            {isViewingDifferentFloorFromDest ? `Viewing: Level ${floor}` : `Level ${floor}`}
+          </div>
         </div>
       </div>
     </div>

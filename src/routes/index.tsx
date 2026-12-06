@@ -43,10 +43,10 @@ function Splash() {
       <div className="gradient-hero absolute inset-x-0 top-0 h-[62dvh] rounded-b-[3rem]" aria-hidden="true" />
       <div className="grid-blueprint absolute inset-x-0 top-0 h-[62dvh] rounded-b-[3rem] opacity-15" aria-hidden="true" />
 
-      <div className="relative mx-auto flex w-full max-w-lg flex-1 flex-col px-6 pb-10 pt-16">
+      <div className="relative mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 pt-10 sm:px-6 sm:pb-10 sm:pt-16">
         <div className="animate-rise flex flex-col items-center text-center text-primary-foreground">
-          <BrandMark className="size-20 rounded-[1.75rem] shadow-glow" />
-          <h1 className="mt-6 font-display text-4xl font-semibold tracking-tight">MediNav AI</h1>
+          <BrandMark className="size-16 rounded-[1.5rem] shadow-glow sm:size-20 sm:rounded-[1.75rem]" />
+          <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:mt-6 sm:text-4xl">MediNav AI</h1>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-primary-foreground/85">
             Agentic, explainable AI indoor navigation for hospitals — powered by QR positioning and AR guidance.
           </p>

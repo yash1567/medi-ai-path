@@ -70,10 +70,10 @@ function AuthScreen() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background px-6 py-10">
+    <div className="flex min-h-dvh flex-col justify-center bg-background px-4 py-8 sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-md">
-        <BrandMark className="size-14" />
-        <h1 className="mt-6 font-display text-3xl font-semibold tracking-tight">Welcome to MediNav AI</h1>
+        <BrandMark className="size-12 sm:size-14" />
+        <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight sm:mt-6 sm:text-3xl">Welcome to MediNav AI</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Sign in to sync your navigation history, appointment reminders and accessibility preferences across devices.
         </p>
@@ -92,32 +92,32 @@ function AuthScreen() {
           <Button
             size="lg"
             variant="outline"
-            className="ripple h-13 w-full justify-start gap-3 rounded-2xl text-base"
+            className="ripple h-auto min-h-12 w-full justify-start gap-3 rounded-2xl py-3 text-sm sm:min-h-13 sm:text-base"
             onClick={() => enter("google")}
             disabled={pending !== null}
           >
             {pending === "google" ? (
-              <Loader2 className="size-5 animate-spin text-primary" />
+              <Loader2 className="size-5 shrink-0 animate-spin text-primary" />
             ) : (
-              <GoogleGlyph />
+              <GoogleGlyph className="size-5 shrink-0" />
             )}
-            {pending === "google" ? "Signing in with Google…" : "Continue with Google"}
-            <ArrowRight className="ml-auto size-4 opacity-50" />
+            <span className="truncate">{pending === "google" ? "Signing in with Google…" : "Continue with Google"}</span>
+            <ArrowRight className="ml-auto size-4 shrink-0 opacity-50" />
           </Button>
 
           <Button
             size="lg"
-            className="ripple h-13 w-full justify-start gap-3 rounded-2xl text-base"
+            className="ripple h-auto min-h-12 w-full justify-start gap-3 rounded-2xl py-3 text-sm sm:min-h-13 sm:text-base"
             onClick={() => enter("guest")}
             disabled={pending !== null}
           >
             {pending === "guest" ? (
-              <Loader2 className="size-5 animate-spin" />
+              <Loader2 className="size-5 shrink-0 animate-spin" />
             ) : (
-              <UserRound className="size-5" />
+              <UserRound className="size-5 shrink-0" />
             )}
-            {pending === "guest" ? "Preparing guest session…" : "Continue as guest"}
-            <ArrowRight className="ml-auto size-4 opacity-70" />
+            <span className="truncate">{pending === "guest" ? "Preparing guest session…" : "Continue as guest"}</span>
+            <ArrowRight className="ml-auto size-4 shrink-0 opacity-70" />
           </Button>
 
           <p className="pt-1 text-xs leading-relaxed text-muted-foreground">

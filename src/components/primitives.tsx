@@ -32,8 +32,8 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-3 flex items-end justify-between gap-3", className)}>
-      <div>
+    <div className={cn("mb-3 flex flex-wrap items-end justify-between gap-2 sm:gap-3", className)}>
+      <div className="min-w-0">
         <h2 className="font-display text-base font-bold tracking-tight text-foreground sm:text-lg">{title}</h2>
         {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
       </div>
@@ -65,14 +65,14 @@ export function ExplainCard({
       animate={{ opacity: 1, y: 0 }}
       className={cn("rounded-2xl border border-secondary/30 bg-secondary-container/40 p-4 shadow-elevation-1 backdrop-blur-md", className)}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-secondary-container-foreground">
-          <span className="grid size-7 place-items-center rounded-xl bg-secondary/15 text-secondary">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-secondary-container-foreground">
+          <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-secondary/15 text-secondary">
             <Zap className="size-4" />
           </span>
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-secondary-container-foreground">{title}</span>
-            <p className="text-[11px] text-muted-foreground">MediNav AI Route Analysis</p>
+          <div className="min-w-0">
+            <span className="block truncate text-xs font-bold uppercase tracking-wider text-secondary-container-foreground">{title}</span>
+            <p className="truncate text-[11px] text-muted-foreground">MediNav AI Route Analysis</p>
           </div>
         </div>
         <Button
@@ -210,21 +210,21 @@ export function AppointmentCard({
         </span>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        <div className="rounded-xl bg-muted/60 p-2 text-center">
+      <div className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div className="min-w-0 rounded-xl bg-muted/60 p-1.5 text-center sm:p-2">
           <MapPin className="mx-auto size-3.5 text-muted-foreground" />
-          <p className="mt-0.5 text-[11px] font-bold text-foreground">Room {room}</p>
-          <p className="text-[10px] text-muted-foreground">Level {floor}</p>
+          <p className="mt-0.5 truncate text-[10px] font-bold text-foreground sm:text-[11px]">Room {room}</p>
+          <p className="truncate text-[10px] text-muted-foreground">Level {floor}</p>
         </div>
-        <div className="rounded-xl bg-muted/60 p-2 text-center">
+        <div className="min-w-0 rounded-xl bg-muted/60 p-1.5 text-center sm:p-2">
           <Ticket className="mx-auto size-3.5 text-muted-foreground" />
-          <p className="mt-0.5 text-[11px] font-bold text-foreground">{token}</p>
-          <p className="text-[10px] text-muted-foreground">Token</p>
+          <p className="mt-0.5 truncate text-[10px] font-bold text-foreground sm:text-[11px]">{token}</p>
+          <p className="truncate text-[10px] text-muted-foreground">Token</p>
         </div>
-        <div className="rounded-xl bg-muted/60 p-2 text-center">
+        <div className="min-w-0 rounded-xl bg-muted/60 p-1.5 text-center sm:p-2">
           <Users className="mx-auto size-3.5 text-muted-foreground" />
-          <p className="mt-0.5 text-[11px] font-bold text-foreground">{waitingAhead} ahead</p>
-          <p className="text-[10px] text-muted-foreground">Waiting</p>
+          <p className="mt-0.5 truncate text-[10px] font-bold text-foreground sm:text-[11px]">{waitingAhead} ahead</p>
+          <p className="truncate text-[10px] text-muted-foreground">Waiting</p>
         </div>
       </div>
 

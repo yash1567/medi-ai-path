@@ -279,20 +279,21 @@ export function ScanScreen() {
   const isScanning = cameraState === "scanning";
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-950 px-5 py-6 text-slate-100">
+    <div className="flex min-h-dvh flex-col bg-slate-950 px-3.5 py-4 text-slate-100 sm:px-5 sm:py-6">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
       {/* Top Scanner Bar */}
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-2xl bg-primary/20 text-primary border border-primary/30">
+      <header className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-primary/20 text-primary border border-primary/30 sm:size-10">
             <QrCode className="size-5" />
           </span>
-          <div>
-            <h1 className="font-display text-base font-bold tracking-tight text-white">Scan QR Anchor</h1>
-            <p className="text-xs text-slate-400">Point phone camera at wall or pillar anchor sticker</p>
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-sm font-bold tracking-tight text-white sm:text-base">Scan QR Anchor</h1>
+            <p className="truncate text-[11px] text-slate-400 sm:text-xs">Point phone camera at wall or pillar anchor sticker</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {/* Close Camera button when live */}
           {isScanning && (
             <Button
@@ -334,7 +335,7 @@ export function ScanScreen() {
 
       {/* Main Viewfinder Box */}
       <div
-        className={`relative mx-auto mt-8 aspect-square w-full max-w-sm overflow-hidden rounded-3xl border ${
+        className={`relative mx-auto mt-5 aspect-square w-full max-w-sm overflow-hidden rounded-3xl border sm:mt-8 ${
           isLocked
             ? "border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.2)]"
             : isScanning
@@ -451,9 +452,9 @@ export function ScanScreen() {
           <motion.div
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-slate-950/95 p-5 text-center backdrop-blur-xl z-30"
+            className="absolute inset-0 flex items-start justify-center overflow-y-auto bg-slate-950/95 p-4 text-center backdrop-blur-xl z-30 sm:p-5"
           >
-            <div className="flex w-full max-w-xs flex-col items-center gap-2">
+            <div className="my-auto flex w-full max-w-xs flex-col items-center gap-2">
               <span className="grid size-14 place-items-center rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shadow-glow">
                 <CheckCircle2 className="size-8" />
               </span>
@@ -602,19 +603,21 @@ export function ScanScreen() {
       </div>
 
       {/* Telemetry Status Card */}
-      <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-xs backdrop-blur-md">
-        <div className="flex items-center justify-between">
-          <p className="flex items-center gap-2 font-bold text-slate-200">
-            <Zap className="size-4 text-cyan-400" />
-            {isLocked
-              ? `Position Fixed (${lockedLocation?.anchorId}) — Sensor Fusion Active`
-              : isScanning
-                ? "Live Camera Active — Align QR Code in Target"
-                : cameraState === "requesting"
-                  ? "Initializing Camera Stream..."
-                  : "Detecting Anchor & Inertial Odometry..."}
+      <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-3.5 text-xs backdrop-blur-md sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex min-w-0 flex-1 items-center gap-2 font-bold text-slate-200">
+            <Zap className="size-4 shrink-0 text-cyan-400" />
+            <span className="truncate">
+              {isLocked
+                ? `Position Fixed (${lockedLocation?.anchorId}) — Sensor Fusion Active`
+                : isScanning
+                  ? "Live Camera Active — Align QR Code in Target"
+                  : cameraState === "requesting"
+                    ? "Initializing Camera Stream..."
+                    : "Detecting Anchor & Inertial Odometry..."}
+            </span>
           </p>
-          <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
+          <span className="shrink-0 rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
             VIO Engine
           </span>
         </div>
@@ -624,11 +627,11 @@ export function ScanScreen() {
       </div>
 
       {/* Manual Code Input Fallback */}
-      <div className="mt-auto space-y-3 pt-6">
+      <div className="mt-auto space-y-2.5 pt-5 sm:space-y-3 sm:pt-6">
         <label htmlFor="manual-code" className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-          <Keyboard className="size-4 text-primary" /> Can&apos;t scan? Enter the anchor code manually
+          <Keyboard className="size-4 shrink-0 text-primary" /> Can&apos;t scan? Enter the anchor code manually
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 min-[360px]:flex-row">
           <Input
             id="manual-code"
             value={code}
@@ -639,15 +642,16 @@ export function ScanScreen() {
               }
             }}
             placeholder="e.g. G-ATR-014, 1-COR-108, B1-IMG-001"
-            className="h-12 rounded-2xl border-white/15 bg-white/10 text-white placeholder:text-slate-500 font-mono text-sm"
+            className="h-11 min-w-0 flex-1 rounded-2xl border-white/15 bg-white/10 text-white placeholder:text-slate-500 font-mono text-xs sm:h-12 sm:text-sm"
           />
           <Button
-            className="ripple h-12 rounded-2xl bg-primary px-6 font-semibold shadow-glow"
+            className="ripple h-11 rounded-2xl bg-primary px-6 font-semibold shadow-glow sm:h-12"
             onClick={handleManualCodeSubmit}
           >
             Go <ArrowRight className="ml-1 size-4" />
           </Button>
         </div>
+      </div>
       </div>
     </div>
   );

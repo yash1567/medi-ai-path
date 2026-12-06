@@ -399,24 +399,26 @@ function HomeScreen() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
               <span
-                className={`grid size-14 shrink-0 place-items-center rounded-2xl text-white shadow-md ${
+                className={`grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-md sm:size-14 ${
                   hasVerifiedLocation ? "bg-blue-600 shadow-blue-500/20" : "bg-amber-600 shadow-amber-500/20"
                 }`}
               >
-                <MapPin className="size-7" />
+                <MapPin className="size-6 sm:size-7" />
               </span>
-              <div>
-                <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                   {hasVerifiedLocation ? currentLocation.floor : "Starting Location Required"}
                 </h1>
-                <p className="mt-0.5 text-sm font-semibold text-slate-700">
-                  {hasVerifiedLocation
-                    ? currentLocation.location
-                    : "Scan a QR code or select your starting point before navigating."}
+                <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-700">
+                  <span className="break-words">
+                    {hasVerifiedLocation
+                      ? currentLocation.location
+                      : "Scan a QR code or select your starting point before navigating."}
+                  </span>
                   {hasVerifiedLocation && (
-                    <span className="ml-2 font-mono text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-md px-1.5 py-0.5">
+                    <span className="font-mono text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-md px-1.5 py-0.5">
                       {currentLocation.anchorId}
                     </span>
                   )}
@@ -515,36 +517,38 @@ function HomeScreen() {
             </label>
 
             <form onSubmit={handleSearchSubmit} className="relative mt-4">
-              <div className="flex items-center gap-2 rounded-2xl border-2 border-slate-200 bg-slate-50/70 px-4 py-2 transition-all focus-within:border-blue-600 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-100">
-                <Search className="size-5 shrink-0 text-blue-600" />
-                <input
-                  id="main-destination-search"
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setSearchFocused(true)}
-                  placeholder="e.g. Pharmacy, MRI, Billing, Dr. Raghavan, Room 1-E-114..."
-                  className="min-w-0 flex-1 bg-transparent py-2 text-sm sm:text-base font-medium text-slate-900 outline-none placeholder:text-slate-400"
-                  autoComplete="off"
-                />
+              <div className="flex flex-col gap-2 rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-2.5 transition-all focus-within:border-blue-600 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-100 sm:flex-row sm:items-center sm:px-4 sm:py-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2 px-1.5 sm:px-0">
+                  <Search className="size-5 shrink-0 text-blue-600" />
+                  <input
+                    id="main-destination-search"
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => setSearchFocused(true)}
+                    placeholder="e.g. Pharmacy, MRI, Billing, Cardiology..."
+                    className="min-w-0 flex-1 bg-transparent py-1.5 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 sm:py-2 sm:text-base"
+                    autoComplete="off"
+                  />
 
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-                    aria-label="Clear search input"
-                  >
-                    <X className="size-4" />
-                  </button>
-                )}
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+                      aria-label="Clear search input"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  )}
+                </div>
 
-                <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
+                <div className="flex items-center justify-end gap-1.5 border-t border-slate-200 pt-2 sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-9 rounded-xl text-blue-600 hover:bg-blue-50"
+                    className="size-9 shrink-0 rounded-xl text-blue-600 hover:bg-blue-50"
                     onClick={() => speak("Where would you like to navigate?", a11y.voiceGuidance)}
                     aria-label="Voice input search"
                     title="Speak destination"
@@ -553,7 +557,7 @@ function HomeScreen() {
                   </Button>
                   <Button
                     type="submit"
-                    className="h-9 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+                    className="h-9 flex-1 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 sm:flex-none"
                   >
                     Find Route
                   </Button>
@@ -622,27 +626,27 @@ function HomeScreen() {
 
         {/* ── 3. QUICK ACCESS DESTINATIONS ── */}
         <section>
-          <div className="flex items-center justify-between mb-3">
-            <div>
+          <div className="flex flex-wrap items-end justify-between gap-2 mb-3">
+            <div className="min-w-0">
               <h2 className="font-display text-base font-bold text-slate-900">Quick Access</h2>
               <p className="text-xs text-slate-500">
                 One-tap hospital wayfinding to frequently visited facilities
               </p>
             </div>
-            <Link to="/departments" className="text-xs font-semibold text-blue-600 hover:underline">
+            <Link to="/departments" className="shrink-0 text-xs font-semibold text-blue-600 hover:underline">
               All Departments →
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
             {QUICK_ACCESS_ITEMS.map((item) => {
-              const tile = `grid size-11 shrink-0 place-items-center rounded-2xl text-2xl shadow-sm ${
+              const tile = `grid size-10 shrink-0 place-items-center rounded-2xl text-xl shadow-sm sm:size-11 sm:text-2xl ${
                 QUICK_ACCESS_TONES[item.tone] ?? "bg-blue-100"
               } group-hover:scale-105 transition-transform`;
 
               const cardInner = (
                 <>
-                  <div className="flex w-full items-start justify-between">
+                  <div className="flex w-full flex-wrap items-start justify-between gap-1.5">
                     <span className={tile}>{item.emoji}</span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -654,8 +658,8 @@ function HomeScreen() {
                       {item.badge}
                     </span>
                   </div>
-                  <div className="mt-3">
-                    <h3 className="font-display text-sm font-bold text-slate-900 group-hover:text-blue-600">
+                  <div className="mt-2.5 min-w-0 w-full sm:mt-3">
+                    <h3 className="truncate font-display text-sm font-bold text-slate-900 group-hover:text-blue-600">
                       {item.label}
                     </h3>
                     <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
@@ -761,17 +765,17 @@ function HomeScreen() {
         )}
 
         {/* ── 5. AI ASSISTANT SECTION ── */}
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-2xl bg-blue-600 text-white shadow-sm">
+        <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-blue-600 text-white shadow-sm">
                 <Bot className="size-5" />
               </span>
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+              <div className="min-w-0">
+                <span className="block truncate text-[11px] font-bold uppercase tracking-wider text-blue-600">
                   MediNav AI Assistant
                 </span>
-                <h3 className="font-display text-base font-bold text-slate-900">
+                <h3 className="truncate font-display text-base font-bold text-slate-900">
                   How can I help you today?
                 </h3>
               </div>
@@ -780,7 +784,7 @@ function HomeScreen() {
               asChild
               size="sm"
               variant="ghost"
-              className="rounded-xl text-xs font-semibold text-blue-600"
+              className="shrink-0 rounded-xl text-xs font-semibold text-blue-600"
             >
               <Link to="/assistant">
                 Open Chat <ArrowRight className="ml-1 size-3.5" />
@@ -799,9 +803,9 @@ function HomeScreen() {
                 key={prompt.id}
                 type="button"
                 onClick={() => handleAiPrompt(prompt.id)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
               >
-                <prompt.icon className="size-3 text-blue-600" />
+                <prompt.icon className="size-3 shrink-0 text-blue-600" />
                 <span>&ldquo;{prompt.text}&rdquo;</span>
               </button>
             ))}
@@ -815,8 +819,8 @@ function HomeScreen() {
         </section>
 
         {/* ── 6. COMPACT LIVE HOSPITAL STATUS ── */}
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
+        <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
               <h3 className="font-display text-sm font-bold text-slate-900">
@@ -828,7 +832,7 @@ function HomeScreen() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2 sm:grid-cols-4">
             {homeStatusCards.map((st) => {
               const isOk = st.status === "operational";
               const statusLabel =
@@ -842,16 +846,16 @@ function HomeScreen() {
               return (
                 <div
                   key={st.id}
-                  className={`rounded-2xl border p-3 ${
+                  className={`min-w-0 rounded-2xl border p-3 ${
                     isOk
                       ? "border-emerald-100 bg-emerald-50/50"
                       : "border-amber-200 bg-amber-50/60"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-xs font-bold text-slate-900">{st.title}</span>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         isOk
                           ? "bg-emerald-100 text-emerald-800"
                           : "bg-amber-100 text-amber-800"
@@ -865,7 +869,7 @@ function HomeScreen() {
                       {statusLabel}
                     </span>
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500">{st.detail}</p>
+                  <p className="mt-1 text-[11px] text-slate-500 break-words">{st.detail}</p>
                 </div>
               );
             })}

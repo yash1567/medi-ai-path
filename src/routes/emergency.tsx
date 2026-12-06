@@ -64,7 +64,7 @@ function EmergencyScreen() {
 
   return (
     <div className="min-h-dvh bg-destructive-container pb-10">
-      <header className="bg-destructive px-5 py-4 text-destructive-foreground">
+      <header className="bg-destructive px-4 py-3.5 text-destructive-foreground sm:px-5 sm:py-4">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           <Siren className="size-6 shrink-0 animate-pulse" />
           <div className="min-w-0">
@@ -74,10 +74,10 @@ function EmergencyScreen() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-3xl space-y-4 px-5 pt-5">
-        <section className="surface-card animate-rise border-destructive/30 p-5">
-          <p className="flex items-center gap-2 text-sm font-semibold text-destructive">
-            <TriangleAlert className="size-5" /> Emergency / Casualty — {distanceText}
+      <div className="mx-auto max-w-3xl space-y-4 px-3.5 pt-4 sm:px-5 sm:pt-5">
+        <section className="surface-card animate-rise border-destructive/30 p-4 sm:p-5">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-destructive">
+            <TriangleAlert className="size-5 shrink-0" /> Emergency / Casualty — {distanceText}
           </p>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
             {primaryGuidance}
@@ -89,23 +89,23 @@ function EmergencyScreen() {
             route={emergencyRoute}
             unavailableFacilities={unavailableFacilities}
             wheelchair
-            className="mt-4 h-56"
+            className="mt-4 min-h-[250px] sm:min-h-[290px]"
           />
         </section>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <Button asChild size="lg" variant="destructive" className="ripple h-14 rounded-2xl text-base">
+          <Button asChild size="lg" variant="destructive" className="ripple h-auto min-h-13 rounded-2xl py-3 text-sm sm:min-h-14 sm:text-base">
             <a href="tel:108">
-              <PhoneCall className="size-5" /> Call ambulance (108)
+              <PhoneCall className="size-5 shrink-0" /> Call ambulance (108)
             </a>
           </Button>
           <Button
             size="lg"
             variant="outline"
-            className="ripple h-14 rounded-2xl bg-surface text-base"
+            className="ripple h-auto min-h-13 rounded-2xl bg-surface py-3 text-sm sm:min-h-14 sm:text-base"
             onClick={() => speak(primaryGuidance, true)}
           >
-            <Volume2 className="size-5" /> Repeat voice guidance
+            <Volume2 className="size-5 shrink-0" /> Repeat voice guidance
           </Button>
         </div>
 
