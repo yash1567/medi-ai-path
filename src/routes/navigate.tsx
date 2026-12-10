@@ -45,7 +45,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { AppShell } from "@/components/app-shell";
 import { FloorMap } from "@/components/floor-map";
-import { AgenticBadge, SectionHeading } from "@/components/primitives";
+import { SectionHeading, StatusBadge } from "@/components/primitives";
 import { Button } from "@/components/ui/button";
 import {
   FLOORS,
@@ -526,7 +526,7 @@ function NavigateScreen() {
       title={destination ? `Route to ${destination.name}` : "Indoor Navigation"}
       subtitle={`${currentLocation.hospital} · ${hasVerifiedLocation ? currentLocation.floor : "Starting location required"}`}
       action={
-        <AgenticBadge
+        <StatusBadge
           label={
             navigationStatus === "navigating"
               ? "Demo Walking Active"

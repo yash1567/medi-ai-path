@@ -43,8 +43,8 @@ export function SectionHeading({
 }
 
 /**
- * Explainable AI panel — surfaces why the agent produced a recommendation.
- * Fed by the reasoning trace returned from the Claude function-calling layer.
+ * Reasoning trace card — surfaces how route calculations or assistant replies were derived.
+ * Displays grounded directory matches, Gemini API attribution, or fallback A* graph steps.
  */
 export function ExplainCard({
   reasons,
@@ -112,7 +112,7 @@ export function ExplainCard({
   );
 }
 
-export function AgenticBadge({ label = "Agentic AI Active", className }: { label?: string; className?: string }) {
+export function StatusBadge({ label = "AI Assistant Active", className }: { label?: string; className?: string }) {
   return (
     <span
       className={cn(

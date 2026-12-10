@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { AppShell } from "@/components/app-shell";
-import { AgenticBadge, ExplainCard } from "@/components/primitives";
+import { ExplainCard, StatusBadge } from "@/components/primitives";
 import { Button } from "@/components/ui/button";
 import {
   DEPARTMENTS,
@@ -33,6 +33,11 @@ import {
   type RoutePreferences,
 } from "@/lib/app-state";
 import type { HospitalStatusItem } from "@/lib/hospital-data";
+import {
+  askHospitalAssistantFn,
+  type AskAssistantInput,
+  type AskAssistantResponse,
+} from "@/lib/ai/assistant.functions";
 
 export const Route = createFileRoute("/assistant")({
   head: () => ({
@@ -44,7 +49,7 @@ export const Route = createFileRoute("/assistant")({
           "Ask the MediNav assistant for hospital departments, doctors, wait times and A* routes — every answer explains its graph reasoning.",
       },
       { property: "og:title", content: "MediNav AI Assistant" },
-      { property: "og:description", content: "Rule-based hospital wayfinding assistant powered by live A* routing and facility telemetry." },
+      { property: "og:description", content: "Gemini-powered hospital wayfinding assistant integrated with live A* routing and facility telemetry." },
     ],
   }),
   component: AssistantScreen,
@@ -62,6 +67,8 @@ interface Msg {
   id: string;
   role: "user" | "agent";
   text: string;
+  source?: "gemini" | "fallback";
+  model?: string;
   reasons?: string[];
   actions?: AssistantAction[];
   timestamp: string;
@@ -318,6 +325,114 @@ export function generateAssistantReply(question: string, ctx: AssistantContext):
   };
 }
 
+/**
+ * Queries the Gemini TanStack Start server function first, attaches A*-validated
+ * navigation actions from existing app logic, and falls back to generateAssistantReply
+ * automatically on missing API key, invalid key, timeout, or API error.
+ */
+export async function getAssistantReply(
+  question: string,
+  ctx: AssistantContext,
+  invokeServerFn: (opts: { data: AskAssistantInput }) => Promise<AskAssistantResponse> = askHospitalAssistantFn,
+): Promise<Msg> {
+  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const ruleBasedBaseline = generateAssistantReply(question, ctx);
+  const isDev = Boolean(import.meta.env?.DEV);
+
+  try {
+    if (isDev) {
+      console.info("[MediNav AI][Client] Invoking askHospitalAssistantFn");
+    }
+
+    const response = await invokeServerFn({
+      data: {
+        question: question.trim(),
+        context: {
+          currentLocation: {
+            location: ctx.currentLocation.location,
+            floor: ctx.currentLocation.floor,
+            floorId: ctx.currentLocation.floorId,
+            anchorId: ctx.currentLocation.anchorId,
+          },
+          hasVerifiedLocation: ctx.hasVerifiedLocation,
+          wheelchair: ctx.wheelchair,
+          routePreferences: ctx.routePreferences,
+          facilityStatus: ctx.facilityStatus.map((item) => ({
+            id: item.id,
+            ...(item.facilityKey ? { facilityKey: item.facilityKey } : {}),
+            category: item.category,
+            title: item.title,
+            status: item.status,
+            detail: item.detail,
+          })),
+        },
+      },
+    });
+
+    if (response.source === "gemini" && response.ok && response.text) {
+      if (isDev) {
+        console.info("[MediNav AI][Client] Gemini succeeded — final source: gemini", {
+          model: response.model,
+          httpStatus: response.httpStatus ?? 200,
+        });
+      }
+
+      const matchedHospitalQuery = !ruleBasedBaseline.reasons?.some((r) =>
+        r.includes("No specific department, doctor, or facility keyword matched"),
+      );
+      const mergedReasons = matchedHospitalQuery
+        ? [...(response.reasons ?? []), ...(ruleBasedBaseline.reasons ?? [])]
+        : [...(response.reasons ?? [])];
+
+      return {
+        id: crypto.randomUUID(),
+        role: "agent",
+        text: response.text,
+        source: "gemini",
+        ...(response.model ? { model: response.model } : {}),
+        reasons: Array.from(new Set(mergedReasons)),
+        ...(matchedHospitalQuery && ruleBasedBaseline.actions ? { actions: ruleBasedBaseline.actions } : {}),
+        timestamp: time,
+      };
+    }
+
+    if (isDev) {
+      console.warn("[MediNav AI][Client] Fallback activated — final source: fallback", {
+        model: response.model,
+        httpStatus: response.httpStatus ?? "none",
+        errorCode: response.errorCode ?? "unknown",
+        errorMessage: response.errorMessage,
+      });
+    }
+
+    const statusTag = response.httpStatus ? `HTTP ${response.httpStatus}` : response.errorCode ?? "error";
+    const fallbackReason = response.errorMessage
+      ? `Gemini fallback (${statusTag}): ${response.errorMessage} Used rule-based fallback.`
+      : `Gemini unavailable (${statusTag}); used rule-based fallback.`;
+
+    return {
+      ...ruleBasedBaseline,
+      source: "fallback",
+      reasons: [fallbackReason, ...(ruleBasedBaseline.reasons ?? [])],
+    };
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : "Network or server function error";
+    if (isDev) {
+      console.warn("[MediNav AI][Client] Server function error — fallback activated (final source: fallback)", {
+        error: errMsg,
+      });
+    }
+    return {
+      ...ruleBasedBaseline,
+      source: "fallback",
+      reasons: [
+        `Gemini server call failed (${errMsg}); used rule-based fallback.`,
+        ...(ruleBasedBaseline.reasons ?? []),
+      ],
+    };
+  }
+}
+
 function AssistantScreen() {
   const {
     a11y,
@@ -336,8 +451,8 @@ function AssistantScreen() {
         id: "m0",
         role: "agent",
         text: hasVerifiedLocation
-          ? `Hello! I am the MediNav Rule-Based Wayfinding Assistant. Your current location is ${currentLocation.location} (${currentLocation.floor}, ${currentLocation.anchorId}). Ask about departments, doctors, lift status, or directions.`
-          : "Hello! I am the MediNav Rule-Based Wayfinding Assistant. Your indoor starting location is not set yet — scan a hospital QR anchor or choose a starting point in Navigation so I can compute live A* distances.",
+          ? `Hello! I am MediNav AI Assistant. Your current location is ${currentLocation.location} (${currentLocation.floor}, ${currentLocation.anchorId}). Ask about departments, doctors, lift status, facilities, or directions.`
+          : "Hello! I am MediNav AI Assistant. Your indoor starting location is not set yet — scan a hospital QR anchor or choose a starting point in Navigation so I can compute live A* distances.",
         reasons: [
           hasVerifiedLocation
             ? `Active origin: ${currentLocation.location} (${currentLocation.anchorId}, ${currentLocation.locationSource ?? "verified"}).`
@@ -367,15 +482,15 @@ function AssistantScreen() {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, typing]);
 
-  function send(text: string) {
+  async function send(text: string) {
     const value = text.trim();
     if (!value || typing) return;
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setMessages((m) => [...m, { id: crypto.randomUUID(), role: "user", text: value, timestamp: time }]);
     setInput("");
     setTyping(true);
-    window.setTimeout(() => {
-      const reply = generateAssistantReply(value, {
+    try {
+      const reply = await getAssistantReply(value, {
         currentLocation,
         hasVerifiedLocation,
         wheelchair: a11y.wheelchair,
@@ -383,11 +498,12 @@ function AssistantScreen() {
         facilityStatus,
       });
       setMessages((m) => [...m, reply]);
-      setTyping(false);
       if (a11y.voiceGuidance) {
         speak(reply.text, true);
       }
-    }, 350);
+    } finally {
+      setTyping(false);
+    }
   }
 
   function handleAction(action: AssistantAction) {
@@ -466,14 +582,14 @@ function AssistantScreen() {
   return (
     <AppShell
       title="MediNav AI Assistant"
-      subtitle="Rule-Based Wayfinding Assistant · Live Graph"
-      action={<AgenticBadge label="Live Graph Engine" />}
+      subtitle="Gemini AI Wayfinding Assistant · Live A* Graph"
+      action={<StatusBadge label="Gemini AI + A* Graph" />}
     >
       {/* Top Reasoning & Telemetry Status Bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-surface/90 px-3 py-2 text-xs shadow-elevation-1 sm:px-4">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-medium text-foreground sm:gap-2">
           <Cpu className="size-4 shrink-0 text-primary" />
-          <span>Rule-Based Graph &amp; Directory Matcher</span>
+          <span>Gemini AI + Verified A* Graph</span>
           <span className="text-muted-foreground">•</span>
           <span className="text-emerald-600 font-bold">
             {hasVerifiedLocation ? `Origin: ${currentLocation.anchorId}` : "Origin Not Set"}
@@ -512,9 +628,22 @@ function AssistantScreen() {
                   <span className="grid size-8 place-items-center rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-elevation-1">
                     <Bot className="size-4" />
                   </span>
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-display text-xs font-bold text-foreground">MediNav Assistant</span>
-                    <span className="ml-2 text-[10px] text-muted-foreground">{m.timestamp}</span>
+                    <span className="text-[10px] text-muted-foreground">{m.timestamp}</span>
+                    {import.meta.env.DEV && m.source && (
+                      <span
+                        data-testid="assistant-source-badge"
+                        title={m.model ? `Model: ${m.model}` : undefined}
+                        className={
+                          m.source === "gemini"
+                            ? "rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                            : "rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+                        }
+                      >
+                        {m.source === "gemini" ? "Gemini AI response" : "Rule-based fallback"}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -569,7 +698,7 @@ function AssistantScreen() {
             </span>
             <div className="text-xs font-medium">
               <p className="font-bold flex items-center gap-1.5">
-                <Zap className="size-3.5 text-secondary animate-pulse" /> Computing graph &amp; directory match...
+                <Zap className="size-3.5 text-secondary animate-pulse" /> Consulting MediNav Gemini AI &amp; A* Graph...
               </p>
             </div>
           </motion.div>

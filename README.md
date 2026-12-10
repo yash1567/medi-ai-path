@@ -1,4 +1,4 @@
-# MediNav AI Assistant
+# MediNav AI – An Intelligent AI-Powered Indoor Hospital Navigation and Assistance System
 
 You are a Senior Full Stack Engineer at Google Health, Vercel, and Firebase, along with a Principal Product Designer.
 
@@ -16,11 +16,11 @@ MediNav AI
 
 Tagline:
 
-Agentic AI-powered, Explainable AI-driven Indoor Hospital Navigation Platform
+MediNav AI – An Intelligent AI-Powered Indoor Hospital Navigation and Assistance System
 
 Mission:
 
-Help patients and visitors navigate hospitals intelligently using QR-based positioning, AI assistance, AR navigation, and voice guidance without requiring a native mobile application.
+Help patients and visitors navigate hospitals intelligently using QR checkpoint location identification, A* indoor pathfinding, an AI-Powered Hospital Assistant, and voice guidance without requiring a native mobile application.
 
 ────────────────────────────────────────
 
@@ -56,17 +56,13 @@ Authentication
 
 Artificial Intelligence
 
-• Claude API
+• Gemini API (AI-Powered Hospital Assistant)
 
-• Whisper API
+• Rule-Based Fallback Assistant
 
-• Agentic AI
+• AI-Assisted Hospital Information
 
-• Explainable AI
-
-• Function Calling
-
-• Retrieval-Augmented Generation (RAG)
+• Modular Software Architecture
 
 Navigation
 
@@ -284,9 +280,9 @@ Suggested Questions
 
 Quick Replies
 
-Agentic AI Branding
+AI-Assisted Hospital Information Branding
 
-Explainable AI Responses
+Verified Source Indicator & Reasoning Trace
 
 Medical Friendly Tone
 

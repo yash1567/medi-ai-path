@@ -1,7 +1,7 @@
 {
-  "name": "MediNav AI — Indoor Hospital Navigation",
+  "name": "MediNav AI – Intelligent Indoor Hospital Navigation",
   "short_name": "MediNav AI",
-  "description": "Agentic, explainable AI indoor hospital navigation with QR positioning, AR wayfinding and voice guidance.",
+  "description": "MediNav AI – An Intelligent AI-Powered Indoor Hospital Navigation and Assistance System featuring QR checkpoint positioning, A* pathfinding, and AI-Assisted Hospital Information.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F8FAFC",

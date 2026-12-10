@@ -83,21 +83,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "viewport",
         content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
-      { title: "MediNav AI — Indoor Hospital Navigation" },
+      { title: "MediNav AI – Intelligent Indoor Hospital Navigation and Assistance" },
       {
         name: "description",
         content:
-          "Agentic AI indoor hospital navigation with QR positioning, AR wayfinding and explainable voice guidance.",
+          "MediNav AI – An Intelligent AI-Powered Indoor Hospital Navigation and Assistance System featuring A* pathfinding, QR checkpoint positioning, and voice guidance.",
       },
       { name: "author", content: "MediNav AI" },
       { name: "theme-color", content: "#2563EB" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "MediNav AI" },
-      { property: "og:title", content: "MediNav AI" },
+      { property: "og:title", content: "MediNav AI – Intelligent Indoor Hospital Navigation" },
       {
         property: "og:description",
         content:
-          "Agentic, explainable AI indoor navigation for hospitals — no app install required.",
+          "Intelligent Indoor Navigation and AI-Powered Hospital Assistant — no app install required.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

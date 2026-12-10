@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AppShell } from "@/components/app-shell";
-import { AgenticBadge, SectionHeading } from "@/components/primitives";
+import { SectionHeading, StatusBadge } from "@/components/primitives";
 import { Button } from "@/components/ui/button";
 import {
   DEPARTMENTS,
@@ -367,7 +367,7 @@ function HomeScreen() {
     <AppShell
       title="MediNav AI"
       subtitle={`${currentLocation.hospital} · Indoor Wayfinding`}
-      action={<AgenticBadge label="AI Positioning Live" />}
+      action={<StatusBadge label="QR Positioning Active" />}
     >
       <div className="space-y-6">
         {/* ── 1. PROMINENT CURRENT LOCATION CARD ── */}

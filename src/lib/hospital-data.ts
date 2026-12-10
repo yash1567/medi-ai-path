@@ -2,8 +2,8 @@
  * Static hospital knowledge base.
  *
  * In production this is served by Cloud Firestore (collections: hospitals,
- * departments, doctors, services, waypoints) and consumed by the RAG index
- * powering the MediNav agent. Shapes below mirror the Firestore documents.
+ * departments, doctors, services, waypoints) and consumed by the hospital
+ * directory & AI assistant. Shapes below mirror the Firestore documents.
  */
 
 export type FloorId = "B1" | "G" | "1" | "2" | "3";
@@ -113,7 +113,7 @@ export const HOSPITAL_INFO: HospitalInformation = {
   id: "apollo_metro_institute",
   hospitalName: "Apollo Metro Institute",
   hospitalLegalName: "Apollo Metro Institute of Medical Sciences",
-  description: "Agentic, explainable AI indoor navigation for hospitals — powered by QR positioning and AR guidance.",
+  description: "Intelligent Indoor Navigation and AI-Powered Hospital Assistant — powered by QR checkpoint positioning and A* pathfinding.",
   campus: "Main Campus",
   address: "",
   city: "",
@@ -525,4 +525,19 @@ export const ROUTE_PREFERENCES: { id: RoutePreference; label: string; descriptio
   { id: "prefer-elevators", label: "Prefer Elevators", description: "Use lifts whenever available" },
   { id: "prefer-ramps", label: "Prefer Ramps", description: "Gradual inclines over lifts" },
 ];
+
+// You are MediNav AI, a hospital assistance assistant.
+
+// You help users find doctors, departments, and hospital facilities.
+
+// Use only the hospital information supplied by the application.
+// Never invent doctor names, room numbers, departments, or facility details.
+
+// If information is unavailable, clearly say that you do not have
+// verified information.
+
+// For medical emergencies, advise the user to contact hospital
+// emergency staff immediately.
+
+// You do not diagnose diseases or prescribe medicines.
 

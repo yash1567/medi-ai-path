@@ -1,6 +1,6 @@
 # MediNav AI: Hospital Infrastructure, Semantic Directory & Indoor Navigation Dataset
 
-**Project Name:** MediNav AI — Intelligent Agentic AI-Based Indoor Hospital Navigation and Assistance System  
+**Project Name:** MediNav AI – An Intelligent AI-Powered Indoor Hospital Navigation and Assistance System  
 **Dataset Version:** 1.0.0 (Faculty Evaluation Release)  
 **Extraction Date:** November 2, 2026  
 **Curator / Engine:** MediNav AI Core Engineering Team  

@@ -1,3 +1,3 @@
-# MediNav AI Assistant
+# MediNav AI
 
-Agentic AI-powered, Explainable AI-driven Indoor Hospital Navigation Platform.
+MediNav AI – An Intelligent AI-Powered Indoor Hospital Navigation and Assistance System.

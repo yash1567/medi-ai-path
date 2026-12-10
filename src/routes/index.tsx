@@ -7,16 +7,16 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MediNav AI — Agentic Indoor Hospital Navigation" },
+      { title: "MediNav AI – Intelligent Indoor Hospital Navigation" },
       {
         name: "description",
         content:
-          "Scan a QR code and navigate any hospital instantly with agentic AI, AR wayfinding and explainable voice guidance. No app install required.",
+          "Scan a QR checkpoint and navigate the hospital with Intelligent Indoor Navigation, A* pathfinding, and an AI-Powered Hospital Assistant. No app install required.",
       },
-      { property: "og:title", content: "MediNav AI — Agentic Indoor Hospital Navigation" },
+      { property: "og:title", content: "MediNav AI – Intelligent Indoor Hospital Navigation and Assistance" },
       {
         property: "og:description",
-        content: "QR positioning, AR routes and an explainable AI assistant for patients and visitors.",
+        content: "QR checkpoint positioning, A* indoor routes and AI-Assisted Hospital Information for patients and visitors.",
       },
     ],
   }),
@@ -24,10 +24,10 @@ export const Route = createFileRoute("/")({
 });
 
 const BOOT_STEPS = [
-  "Initialising sensor fusion",
-  "Loading hospital graph",
-  "Calibrating QR anchors",
-  "Waking MediNav agent",
+  "Loading hospital directory",
+  "Loading A* navigation graph",
+  "Preparing QR checkpoints",
+  "Initializing MediNav AI assistant",
 ];
 
 function Splash() {
@@ -48,13 +48,13 @@ function Splash() {
           <BrandMark className="size-16 rounded-[1.5rem] shadow-glow sm:size-20 sm:rounded-[1.75rem]" />
           <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:mt-6 sm:text-4xl">MediNav AI</h1>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-primary-foreground/85">
-            Agentic, explainable AI indoor navigation for hospitals — powered by QR positioning and AR guidance.
+            An Intelligent AI-Powered Indoor Hospital Navigation and Assistance System — built with QR checkpoints and A* routing.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2 text-[11px] font-medium">
             {[
-              { icon: Sparkles, label: "Agentic AI" },
+              { icon: Sparkles, label: "AI Assistant" },
               { icon: Waypoints, label: "A* Routing" },
-              { icon: ShieldCheck, label: "HIPAA-ready" },
+              { icon: ShieldCheck, label: "QR Checkpoints" },
             ].map(({ icon: Icon, label }) => (
               <span key={label} className="inline-flex items-center gap-1.5 rounded-full bg-surface/20 px-3 py-1.5 backdrop-blur">
                 <Icon className="size-3.5" />
